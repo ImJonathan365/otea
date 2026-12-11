@@ -1,0 +1,28 @@
+# Rust
+/target/
+/fuzz/target/
+/fuzz/artifacts/
+/fuzz/coverage/
+
+# Frontend
+/dashboard/node_modules/
+/dashboard/dist/
+
+# Agent working area: handoff, reviews, scratch files, created-files log
+/.otea-work/
+
+# Local Claude Code files (personal, not shared)
+.claude/settings.local.json
+CLAUDE.local.md
+
+# eBPF build output
+/crates/otea-ebpf-programs/target/
+
+# Local secrets and test data
+.env
+.env.*
+*.key
+*.pem
+*.db
+*.db-wal
+*.db-shm
