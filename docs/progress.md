@@ -77,6 +77,7 @@ Each is recorded under "Open decisions" in the file named.
 | 7 | Lockdown check: do the three probes work with Secure Boot enabled (verification, not a design choice) | Task 5 of Phase 1 | `platform-support.md`, `security-model.md` |
 | 8 | Upstream DNS servers for the implicit allowlist under `systemd-resolved` | Before task 14 of Phase 1 | `architecture.md`, `platform-support.md`, `phases/phase-1.md` |
 | 9 | Per-PID context for alerts when activity records are aggregated without every PID | Before task 13 of Phase 1 | `architecture.md`, `phases/phase-1.md` |
+| 27 | OCSF class of `Action` and `System` events (provisionally Base Event 0) | Before task 17 of Phase 1 | `architecture.md` |
 | 26 | CI check that no Apache-2.0 crate has an AGPL-3.0 crate in its dependency graph (implementation item, not a choice) | Before the first AGPL-3.0 component (Phase 6) | `workflow.md` section 4 |
 | 10 | Licensing and packaging of the AGPL-3.0 dashboard embedded in the Apache-2.0 `otead` (ADR-0011 with ADR-0015) | Before Phase 6 | ADR-0015 |
 | 11 | Process-level actions (suspend or kill): whether ever allowed, and under which safeguards | Unscheduled | `architecture.md` |

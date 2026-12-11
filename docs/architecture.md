@@ -451,6 +451,9 @@ configuration, kept by remove and deleted by purge.
   record.
 - Which storage tier holds baseline deviation events that raise no alert
   (Phase 2 file).
+- The OCSF class of `Action` and `System` events: provisionally Base Event
+  (`class_uid` 0, `activity_id` 0) in `otea-core`; revisit before
+  `events list --json` prints them (FR-1.6).
 
 Resolved: protection of services published from containers is decided by
 ADR-0025 (Phase 5); the chain layout by ADR-0026; what is stored when no rule

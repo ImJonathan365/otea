@@ -1,0 +1,31 @@
+[package]
+name = "otea-fuzz"
+description = "Fuzz targets for Otea parsers of untrusted input"
+version = "0.0.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+otea-core = { path = "../crates/otea-core" }
+
+# Not a member of the main workspace: built only with nightly and cargo-fuzz.
+[workspace]
+
+[[bin]]
+name = "core_sanitize"
+path = "fuzz_targets/core_sanitize.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "core_config"
+path = "fuzz_targets/core_config.rs"
+test = false
+doc = false
+bench = false

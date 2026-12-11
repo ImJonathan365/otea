@@ -142,7 +142,7 @@ Svelte confirmed by the author (see ADR-0011).
 | `cargo test` (+ `cargo-nextest` optional) | Unit and integration tests | Standard |
 | `otea rules test` | Detection tests of the bundled rules | Every rule carries cases that must and must not trigger (ADR-0017) |
 | `proptest` | Property tests for decoders, parsers and the hash chain | Finds edge cases examples miss |
-| `cargo-fuzz` | Fuzzing every decoder and parser of untrusted input | Parsers are the main attack surface |
+| `cargo-fuzz` (`libfuzzer-sys` in `fuzz/`) | Fuzzing every decoder and parser of untrusted input | Parsers are the main attack surface |
 | `cargo-deny` | Licenses (ADR-0015), banned crates, duplicate versions, advisories | One policy file enforced in CI |
 | `cargo-audit` | RustSec advisories | Second, independent advisory check |
 | `cargo-deb`, `cargo-generate-rpm` | Packages | Native packages from Cargo metadata |
