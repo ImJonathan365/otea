@@ -10,8 +10,8 @@ end of every task. Keep entries factual and short. Newest log entry first.
 | Current phase | 1 - Standalone behavior core |
 | Phase status | In progress |
 | Last released tag | none |
-| Active branch | none (feat/workspace-skeleton in review) |
-| Next step | Task 2 of the Phase 1 board (pending decisions are resolved before the task that needs each one) |
+| Active branch | feat/core-types |
+| Next step | Finish task 2 (`core` types) |
 | Blockers | Pending decisions needed before their Phase 1 task (see below) |
 
 ## Phase status
@@ -35,7 +35,7 @@ pull request. Status: `todo`, `in progress`, `done`.
 | # | Task | Covers | Status |
 |---|------|--------|--------|
 | 1 | Workspace skeleton, toolchain pin, CI, `deny.toml` with license policy, `SECURITY.md`, license files | NFR-1.10, NFR-1.16 | done |
-| 2 | `core`: Event aligned with OCSF, field provenance and untrusted envelope, Alert, Action, ActivityRecord, Severity, config types and validation | FR-1.1, FR-1.6, FR-1.30 | todo |
+| 2 | `core`: Event aligned with OCSF, field provenance and untrusted envelope, Alert, Action, ActivityRecord, Severity, config types and validation | FR-1.1, FR-1.6, FR-1.30 | in progress |
 | 3 | `core` + `store`: EventStore trait, SQLite implementation, hash chain, `verify` | FR-1.17, FR-1.18 | todo |
 | 3b | `store`: retention, size cap, incremental vacuum, checkpoints | FR-1.22, NFR-1.13 | todo |
 | 4 | `platform`: trait, Debian implementation (service accounts), RHEL stub | NFR-1.11 | todo |
@@ -74,7 +74,6 @@ Each is recorded under "Open decisions" in the file named.
 | 2 | Exact rule syntax (conditions, thresholds, platform values, high-signal mark) | Before task 8 of Phase 1 | `architecture.md` |
 | 3 | Whether a bundled rule with `block_ip` ships in Phase 1 | Before task 10 of Phase 1 | `phases/phase-1.md` |
 | 4 | Final ATT&CK ids of bundled rules; default privilege broker list | During Phase 1 | `phases/phase-1.md` |
-| 5 | Mapping of the three severities to the OCSF scale | Before task 2 of Phase 1 | `architecture.md` |
 | 7 | Lockdown check: do the three probes work with Secure Boot enabled (verification, not a design choice) | Task 5 of Phase 1 | `platform-support.md`, `security-model.md` |
 | 8 | Upstream DNS servers for the implicit allowlist under `systemd-resolved` | Before task 14 of Phase 1 | `architecture.md`, `platform-support.md`, `phases/phase-1.md` |
 | 9 | Per-PID context for alerts when activity records are aggregated without every PID | Before task 13 of Phase 1 | `architecture.md`, `phases/phase-1.md` |
@@ -119,6 +118,7 @@ Each is recorded under "Open decisions" in the file named.
 | 23 | `SECURITY.md` reporting channel and deadlines | GitHub private vulnerability reporting; acknowledgment within 7 days; fix or mitigation within 90 days (30 for critical); only the latest release supported | `SECURITY.md`, `workflow.md` |
 | 24 | License of `rules/`, `packaging/` and `fuzz/` | Apache-2.0, as they ship with `otea` and `otead` | `LICENSES.md`, `architecture.md` |
 | 25 | Updates of pinned CI actions and crates | Dependabot weekly pull requests to `dev`; the author merges | `workflow.md` |
+| 26 | Mapping of the three severities to OCSF `severity_id` | Info = 1 (Informational), Warning = 3 (Medium), Critical = 5 (Critical) | `architecture.md` |
 
 ## Session log
 

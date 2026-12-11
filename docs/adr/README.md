@@ -39,6 +39,7 @@ older one marks it as amended in the old ADR's status line.
 | [0028](0028-ebpf-attach-points-and-privilege-boundary.md) | eBPF attach points and privilege boundary | Accepted |
 | [0029](0029-ai-interface-capability-layer-and-evaluated-adapters.md) | AI interface: transport-independent capability layer and evaluated adapters | Accepted (amended by 0030) |
 | [0030](0030-ai-caller-identity-remote-transport-and-metric.md) | AI caller identity, off-host transport and evaluation metric | Accepted |
+| [0031](0031-attacker-influenced-text-in-trusted-fields.md) | Attacker-influenced text in trusted fields | Proposed |
 
 ## Relations
 
@@ -56,6 +57,7 @@ older one marks it as amended in the old ADR's status line.
 | 0028 | Amends 0007 |
 | 0029 | Amends 0020 (ADR-0021 unchanged, applies to every adapter) |
 | 0030 | Amends 0012 (second socket and group), 0013 (host footprint), 0029 (decision rule) |
+| 0031 | Amends 0021 (meaning of `trusted` for text values) |
 
 ## Phase references in ADRs 0001 to 0014
 

@@ -20,7 +20,7 @@ Same list as `architecture.md` (section 3) and the commit scopes in
 
 | Crate | Phase | License | Main external dependencies |
 |-------|-------|---------|----------------------------|
-| `otea-core` | 1 | Apache-2.0 | `serde`, `time`, `uuid`, `ipnet`, `blake3`, `thiserror` |
+| `otea-core` | 1 | Apache-2.0 | `serde`, `toml`, `time`, `uuid`, `ipnet`, `blake3`, `thiserror` |
 | `otea-platform` | 1 | Apache-2.0 | `rustix` |
 | `otea-store` | 1 | Apache-2.0 | `sqlx` |
 | `otea-ebpf-monitor` | 1 | Apache-2.0 | `aya` |
