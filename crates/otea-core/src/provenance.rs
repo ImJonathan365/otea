@@ -13,14 +13,19 @@ pub const ENVELOPE_FIELD_LIMIT: usize = 16;
 /// Maximum length in bytes of a trusted path, as the kernel's `PATH_MAX`.
 pub const TRUSTED_PATH_LIMIT: usize = 4096;
 
-// Sorted, non-overlapping inclusive ranges: Cc, line and paragraph separators,
+// Sorted, non-overlapping inclusive ranges: Cc, Cf, line and paragraph separators,
 // bidi controls and every Default_Ignorable_Code_Point (tests check coverage).
 const FORBIDDEN: &[(u32, u32)] = &[
     (0x0000, 0x001F),
     (0x007F, 0x009F),
     (0x00AD, 0x00AD),
     (0x034F, 0x034F),
+    (0x0600, 0x0605),
     (0x061C, 0x061C),
+    (0x06DD, 0x06DD),
+    (0x070F, 0x070F),
+    (0x0890, 0x0891),
+    (0x08E2, 0x08E2),
     (0x115F, 0x1160),
     (0x17B4, 0x17B5),
     (0x180B, 0x180F),
@@ -31,7 +36,10 @@ const FORBIDDEN: &[(u32, u32)] = &[
     (0xFE00, 0xFE0F),
     (0xFEFF, 0xFEFF),
     (0xFFA0, 0xFFA0),
-    (0xFFF0, 0xFFF8),
+    (0xFFF0, 0xFFFB),
+    (0x110BD, 0x110BD),
+    (0x110CD, 0x110CD),
+    (0x13430, 0x1343F),
     (0x1BCA0, 0x1BCA3),
     (0x1D173, 0x1D17A),
     (0xE0000, 0xE0FFF),
@@ -376,7 +384,7 @@ mod tests {
         assert!(env.is_empty());
     }
 
-    /// ADR-0031: a bidi control in a /tmp name is demoted on output, while the
+    /// AC-1.18, ADR-0031: a bidi control in a /tmp name is demoted on output, while the
     /// exact bytes keep the /tmp/ prefix that rules match.
     #[test]
     fn bidi_path_is_demoted_but_keeps_prefix_for_matching() {

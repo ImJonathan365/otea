@@ -5,11 +5,32 @@ use otea_core::{TrustedPath, UntrustedText};
 use proptest::prelude::*;
 
 /// Code point ranges of Unicode 16.0 properties that must never appear raw:
-/// Cc (UnicodeData.txt), Bidi_Control (PropList.txt) and
+/// Cc and Cf (UnicodeData.txt), Bidi_Control (PropList.txt) and
 /// Default_Ignorable_Code_Point (DerivedCoreProperties.txt).
 const UNICODE_PROPERTY_RANGES: &[(&str, u32, u32)] = &[
     ("Cc", 0x0000, 0x001F),
     ("Cc", 0x007F, 0x009F),
+    ("Cf", 0x00AD, 0x00AD),
+    ("Cf", 0x0600, 0x0605),
+    ("Cf", 0x061C, 0x061C),
+    ("Cf", 0x06DD, 0x06DD),
+    ("Cf", 0x070F, 0x070F),
+    ("Cf", 0x0890, 0x0891),
+    ("Cf", 0x08E2, 0x08E2),
+    ("Cf", 0x180E, 0x180E),
+    ("Cf", 0x200B, 0x200F),
+    ("Cf", 0x202A, 0x202E),
+    ("Cf", 0x2060, 0x2064),
+    ("Cf", 0x2066, 0x206F),
+    ("Cf", 0xFEFF, 0xFEFF),
+    ("Cf", 0xFFF9, 0xFFFB),
+    ("Cf", 0x110BD, 0x110BD),
+    ("Cf", 0x110CD, 0x110CD),
+    ("Cf", 0x13430, 0x1343F),
+    ("Cf", 0x1BCA0, 0x1BCA3),
+    ("Cf", 0x1D173, 0x1D17A),
+    ("Cf", 0xE0001, 0xE0001),
+    ("Cf", 0xE0020, 0xE007F),
     ("Bidi_Control", 0x061C, 0x061C),
     ("Bidi_Control", 0x200E, 0x200F),
     ("Bidi_Control", 0x202A, 0x202E),

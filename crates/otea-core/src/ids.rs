@@ -2,7 +2,8 @@
 
 use std::fmt;
 
-use uuid::Uuid;
+use time::OffsetDateTime;
+use uuid::{NoContext, Timestamp, Uuid};
 
 /// Error returned when an identifier does not have the required form.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -20,9 +21,12 @@ pub enum IdError {
 pub struct EventId(Uuid);
 
 impl EventId {
-    /// Creates an identifier from the current time.
-    pub fn generate() -> Self {
-        Self(Uuid::now_v7())
+    /// Creates an identifier ordered by `time`; core reads no clock, so the caller supplies it.
+    /// Times before the Unix epoch map to the epoch.
+    pub fn from_time(time: OffsetDateTime) -> Self {
+        let seconds = u64::try_from(time.unix_timestamp()).unwrap_or(0);
+        let ts = Timestamp::from_unix(NoContext, seconds, time.nanosecond());
+        Self(Uuid::new_v7(ts))
     }
 
     /// Wraps an existing UUID, for example one read back from the store.
@@ -173,8 +177,9 @@ mod tests {
 
     #[test]
     fn event_ids_are_time_ordered() {
-        let a = EventId::generate();
-        let b = EventId::generate();
+        let t = OffsetDateTime::from_unix_timestamp(1_767_225_600).unwrap();
+        let a = EventId::from_time(t);
+        let b = EventId::from_time(t + time::Duration::milliseconds(1));
         assert!(a < b);
         assert_eq!(a.as_uuid().get_version_num(), 7);
     }

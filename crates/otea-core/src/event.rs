@@ -32,7 +32,7 @@ pub struct Event {
 }
 
 impl Event {
-    /// Creates an event with a fresh id and an empty envelope; `time` is converted to UTC.
+    /// Creates an event with an id derived from `time` and an empty envelope; `time` is converted to UTC.
     pub fn new(
         time: OffsetDateTime,
         host_id: HostId,
@@ -41,7 +41,7 @@ impl Event {
         kind: EventKind,
     ) -> Self {
         Self {
-            id: EventId::generate(),
+            id: EventId::from_time(time),
             time: time.to_offset(time::UtcOffset::UTC),
             host_id,
             severity,

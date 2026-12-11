@@ -118,7 +118,7 @@ impl<'a> Section<'a> {
         k: &'static str,
         default: Duration,
         min: Duration,
-        max: Option<Duration>,
+        max: Duration,
     ) -> Result<Duration, ConfigError> {
         let d = match self.string(k)? {
             None => return Ok(default),
@@ -127,7 +127,7 @@ impl<'a> Section<'a> {
         if d < min {
             return Err(self.invalid(k, format!("must be at least {}", show(min))));
         }
-        if let Some(max) = max.filter(|m| d > *m) {
+        if d > max {
             return Err(self.invalid(k, format!("must be at most {}", show(max))));
         }
         Ok(d)
@@ -212,7 +212,8 @@ fn parse_network(s: &str) -> Result<IpNet, String> {
         .map_err(|_| format!("`{}` is not an IP address or CIDR range", echo(s)))?;
     if net.trunc() != net {
         return Err(format!(
-            "`{s}` has host bits set; did you mean {}?",
+            "`{}` has host bits set; did you mean {}?",
+            echo(s),
             net.trunc()
         ));
     }

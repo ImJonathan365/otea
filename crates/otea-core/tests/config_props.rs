@@ -27,7 +27,43 @@ fn tomlish() -> impl Strategy<Value = String> {
     prop::collection::vec(line, 0..20).prop_map(|l| l.join("\n"))
 }
 
+/// Every duration key, with the section it lives in.
+const DURATION_KEYS: [(&str, &str); 4] = [
+    ("storage", "retention"),
+    ("activity", "retention"),
+    ("responder", "default_block_duration"),
+    ("responder", "max_block_duration"),
+];
+
+fn accepted_durations(c: &Config) -> [std::time::Duration; 4] {
+    [
+        c.storage.retention,
+        c.activity.retention,
+        c.responder.default_block_duration,
+        c.responder.max_block_duration,
+    ]
+}
+
 proptest! {
+    /// Accepted durations can be added to the current time without overflow,
+    /// so expiry and retention arithmetic downstream cannot panic.
+    #[test]
+    fn accepted_durations_fit_in_a_timestamp(
+        key in 0..DURATION_KEYS.len(),
+        n in prop_oneof![0u64..100_000, any::<u64>()],
+        unit in prop::sample::select(vec!["s", "m", "h", "d"]),
+    ) {
+        let (section, name) = DURATION_KEYS[key];
+        let text = format!("[{section}]\n{name} = \"{n}{unit}\"\n");
+        if let Ok(loaded) = Config::parse(&text, &defaults()) {
+            let now = time::OffsetDateTime::now_utc();
+            for d in accepted_durations(&loaded.config) {
+                let d = time::Duration::try_from(d).expect("accepted duration fits time::Duration");
+                prop_assert!(now.checked_add(d).is_some());
+            }
+        }
+    }
+
     #[test]
     fn never_panics_on_arbitrary_text(text in any::<String>()) {
         let _ = Config::parse(&text, &defaults());

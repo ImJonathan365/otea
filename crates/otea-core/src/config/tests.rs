@@ -93,6 +93,7 @@ fn documented_example_matches_defaults() {
     assert!(params.is_some_and(|t| t.contains_key("extra_expected")));
 }
 
+/// AC-1.15: an unknown key is rejected and named.
 #[test]
 fn unknown_keys_name_the_full_key() {
     assert_eq!(error_key("bogus = 1"), "bogus");
@@ -105,6 +106,7 @@ fn unknown_keys_name_the_full_key() {
     assert_eq!(error_key("[nope]"), "nope");
 }
 
+/// AC-1.15: an invalid value is rejected and its key named.
 #[test]
 fn invalid_values_name_the_full_key() {
     let cases = [
@@ -187,6 +189,7 @@ fn cross_key_limits_are_enforced() {
     assert_eq!(error_key(text), "storage.retention");
 }
 
+/// AC-1.9: enforce mode without an allowlist entry is rejected.
 #[test]
 fn enforce_requires_an_operator_allowlist_entry() {
     assert_eq!(
@@ -230,6 +233,16 @@ fn syntax_and_size_errors() {
 }
 
 #[test]
+fn duplicate_key_message_is_escaped_and_has_a_line() {
+    let text = "[general]\n\n\"a\u{202E}b\" = 1\n\"a\u{202E}b\" = 2\n";
+    let Err(ConfigError::Syntax(msg)) = parse(text) else {
+        panic!("expected a syntax error");
+    };
+    assert!(!msg.contains('\u{202E}'), "{msg}");
+    assert!(msg.starts_with("line 4:"), "{msg}");
+}
+
+#[test]
 fn error_messages_escape_operator_text() {
     let err = parse("[storage]\nretention = \"\\u001B[31m\"")
         .unwrap_err()
@@ -263,4 +276,20 @@ fn display_shows_interpreted_values() {
         shown.contains("rules.params.\"priv.unexpected_root\" = 1 keys"),
         "{shown}"
     );
+}
+
+/// AC-1.15: durations above the documented maximum are rejected and named.
+#[test]
+fn durations_above_the_maximum_are_rejected() {
+    for text in [
+        "[storage]\nretention = \"3651d\"",
+        "[responder]\nmax_block_duration = \"31d\"",
+        "[responder]\ndefault_block_duration = \"9999999999999999d\"",
+    ] {
+        let err = parse(text).unwrap_err().to_string();
+        assert!(
+            err.contains("retention") || err.contains("block_duration"),
+            "{err}"
+        );
+    }
 }

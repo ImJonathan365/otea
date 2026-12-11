@@ -146,7 +146,7 @@ pub struct General {
 /// `[storage]`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Storage {
-    /// `retention`: at least 7 days and longer than `responder.max_block_duration`.
+    /// `retention`: 7 days to 3650 days, and longer than `responder.max_block_duration`.
     pub retention: Duration,
     /// `max_db_size`: at least 10 MB.
     pub max_db_size: ByteSize,
@@ -206,9 +206,9 @@ impl Eq for Rules {}
 /// `[responder]`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Responder {
-    /// `default_block_duration`: at least 1 minute, at most `max_block_duration`.
+    /// `default_block_duration`: 1 minute to 30 days, at most `max_block_duration`.
     pub default_block_duration: Duration,
-    /// `max_block_duration`: at least 1 minute.
+    /// `max_block_duration`: 1 minute to 30 days.
     pub max_block_duration: Duration,
     /// `max_blocked_entries`: 1 to 1,000,000.
     pub max_blocked_entries: u32,
@@ -222,7 +222,7 @@ impl Config {
         }
         let root: toml::Table = text
             .parse()
-            .map_err(|e: toml::de::Error| ConfigError::Syntax(e.message().to_owned()))?;
+            .map_err(|e: toml::de::Error| syntax_error(text, &e))?;
         let mut top = Section::root(&root);
         let config = Self {
             general: parse_general(&mut top, defaults)?,
@@ -292,7 +292,7 @@ fn parse_general(top: &mut Section<'_>, d: &PlatformDefaults) -> Result<General,
 
 fn parse_storage(top: &mut Section<'_>) -> Result<Storage, ConfigError> {
     let mut s = top.section("storage")?;
-    let retention = s.duration("retention", 90 * DAY, 7 * DAY, None)?;
+    let retention = s.duration("retention", 90 * DAY, 7 * DAY, 3_650 * DAY)?;
     let max_db_size = s.size("max_db_size", 512_000_000, 10_000_000)?;
     s.finish()?;
     Ok(Storage {
@@ -315,7 +315,7 @@ fn parse_allowlist(top: &mut Section<'_>) -> Result<Allowlist, ConfigError> {
 fn parse_activity(top: &mut Section<'_>) -> Result<Activity, ConfigError> {
     let mut s = top.section("activity")?;
     let enabled = s.bool("enabled", true)?;
-    let retention = s.duration("retention", 48 * HOUR, HOUR, Some(30 * DAY))?;
+    let retention = s.duration("retention", 48 * HOUR, HOUR, 30 * DAY)?;
     let max_size = s.size("max_size", 256_000_000, 1_000_000)?;
     s.finish()?;
     Ok(Activity {
@@ -353,8 +353,8 @@ fn parse_rules(top: &mut Section<'_>, d: &PlatformDefaults) -> Result<Rules, Con
 
 fn parse_responder(top: &mut Section<'_>) -> Result<Responder, ConfigError> {
     let mut s = top.section("responder")?;
-    let default_block_duration = s.duration("default_block_duration", HOUR, MINUTE, None)?;
-    let max_block_duration = s.duration("max_block_duration", 24 * HOUR, MINUTE, None)?;
+    let default_block_duration = s.duration("default_block_duration", HOUR, MINUTE, 30 * DAY)?;
+    let max_block_duration = s.duration("max_block_duration", 24 * HOUR, MINUTE, 30 * DAY)?;
     let max_blocked_entries = s.integer("max_blocked_entries", 10_000, 1, 1_000_000)?;
     s.finish()?;
     Ok(Responder {
@@ -362,6 +362,22 @@ fn parse_responder(top: &mut Section<'_>) -> Result<Responder, ConfigError> {
         max_block_duration,
         max_blocked_entries,
     })
+}
+
+/// Builds a syntax error whose message is escaped, since toml echoes raw keys.
+fn syntax_error(text: &str, e: &toml::de::Error) -> ConfigError {
+    let message =
+        crate::provenance::UntrustedText::sanitize_with_limit(e.message().as_bytes(), 256);
+    match e.span() {
+        Some(span) => {
+            let line = text
+                .get(..span.start)
+                .map_or(0, |before| before.matches('\n').count())
+                + 1;
+            ConfigError::Syntax(format!("line {line}: {message}"))
+        }
+        None => ConfigError::Syntax(message.to_string()),
+    }
 }
 
 /// Escaped, bounded copy of operator text for error messages.
