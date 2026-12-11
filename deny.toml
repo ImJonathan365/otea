@@ -1,0 +1,49 @@
+# Dependency policy enforced in CI (ADR-0015, docs/workflow.md section 4).
+
+[graph]
+targets = ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"]
+all-features = true
+
+[advisories]
+unmaintained = "all"
+yanked = "deny"
+ignore = []
+
+[licenses]
+# Licenses compatible with the Apache-2.0 crates. Exceptions are not per
+# dependent: before the first AGPL-3.0 exception, CI adds a check that no
+# Apache-2.0 crate depends on AGPL-3.0 code (docs/workflow.md section 4).
+allow = [
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "MIT",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "Unicode-3.0",
+]
+confidence-threshold = 0.93
+# The allow list is written ahead of the dependencies that will need it.
+unused-allowed-license = "allow"
+exceptions = []
+
+[licenses.private]
+# Workspace crates are checked too, so a missing `license` field fails CI.
+ignore = false
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+highlight = "all"
+deny = [
+    { name = "openssl", reason = "rustls covers the needs (tech-stack.md)" },
+    { name = "openssl-sys", reason = "rustls covers the needs (tech-stack.md)" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

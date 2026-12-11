@@ -1,0 +1,30 @@
+[workspace]
+resolver = "3"
+members = ["bins/*"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.100"
+repository = "https://github.com/ImJonathan365/otea"
+
+[workspace.dependencies]
+
+[workspace.lints.rust]
+# `deny`, not `forbid`: the two eBPF crates allow it item by item next to each
+# `SAFETY:` comment; every other crate also has `#![forbid(unsafe_code)]`.
+unsafe_code = "deny"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"
+unreachable = "warn"
+indexing_slicing = "warn"
+dbg_macro = "warn"
+todo = "warn"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

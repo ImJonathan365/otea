@@ -110,6 +110,10 @@ in library crates so the move does not rewrite logic.
 otea/
   Cargo.toml                  workspace
   SECURITY.md                 disclosure policy (from the first commit)
+  LICENSE-APACHE, LICENSE-AGPL, LICENSES.md   license texts and per-component table
+  rust-toolchain.toml         pinned compiler
+  deny.toml                   dependency policy (licenses, sources, advisories)
+  .github/workflows/          CI
   crates/
     otea-core/                Event, Alert, Action, ActivityRecord, Incident, EvidenceSnapshot, Severity, field provenance, config, EventStore trait, hash chain
     otea-platform/            platform abstraction traits + Debian implementation
@@ -136,8 +140,9 @@ otea/
 The crate list is the same in `tech-stack.md` (section "Workspace crates") and
 in the commit scopes of `workflow.md`. A change to one updates all three.
 
-Licenses (ADR-0015): everything under `crates/`, `otead` and `otea` are
-Apache-2.0; `otea-server` and `dashboard/` are AGPL-3.0.
+Licenses (ADR-0015): everything under `crates/`, `otead`, `otea`, `rules/`,
+`packaging/` and `fuzz/` is Apache-2.0 (author decision, `progress.md`);
+`otea-server` and `dashboard/` are AGPL-3.0.
 
 ### Dependency rules
 

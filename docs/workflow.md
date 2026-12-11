@@ -58,9 +58,17 @@ Breaking changes use `!` and a `BREAKING CHANGE:` footer.
 | Detection tests | `otea rules test rules/` | Any bundled rule with a failing test case, or without an ATT&CK technique |
 
 License verification: `deny.toml` allows only licenses compatible with the
-crate that uses the dependency (Apache-2.0 crates and AGPL-3.0 components are
-checked against their own allow lists), and CI fails if a crate's `Cargo.toml`
+crate that uses the dependency, and CI fails if a crate's `Cargo.toml`
 has no `license` field.
+
+`cargo deny` judges each dependency's license on its own; before the first
+AGPL-3.0 component is added, CI gains a check that no Apache-2.0 crate has an
+AGPL-3.0 crate in its dependency graph.
+
+Dependabot (`.github/dependabot.yml`) proposes weekly pull requests to `dev`
+for pinned actions and crates; the author reviews and merges them. The
+`cargo-deny` and `cargo-audit` versions pinned in `ci.yml` are bumped by hand
+in the same review.
 
 Added as their phases arrive: short fuzz smoke run per decoder and parser,
 replayed detection scenarios, frontend lint and type check, package build,
@@ -140,8 +148,10 @@ Limits for AI sessions:
 | `Cargo.toml` of each crate | `license` field set per ADR-0015 |
 
 The first task of Phase 1 creates these files together with the workspace
-skeleton. The reporting channel and the deadlines in `SECURITY.md` are set by
-the author (see "Decisions pending" in `progress.md`).
+skeleton. The reporting channel is GitHub private vulnerability reporting;
+acknowledgment within 7 days, fix or mitigation within 90 days (30 for
+critical); only the latest release is supported (author decision, recorded in
+`progress.md`).
 
 ## 8. Definition of done (per task)
 
