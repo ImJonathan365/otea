@@ -1,6 +1,6 @@
 # ADR-0021: Handling attacker-controlled data for AI consumers
 
-- Status: Accepted
+- Status: Accepted (amended by 0031)
 - Date: 2026-11-15
 
 ## Context

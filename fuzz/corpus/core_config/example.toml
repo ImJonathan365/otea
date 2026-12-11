@@ -1,0 +1,34 @@
+[general]
+mode = "dry-run"
+data_dir = "/var/lib/otea"
+on_stop = "keep"
+
+[storage]
+retention = "90d"
+max_db_size = "512MB"
+
+[allowlist]
+addresses = ["192.0.2.10"]
+implicit_resolvers = true
+
+[activity]
+enabled = true
+retention = "48h"
+max_size = "256MB"
+
+[sources.ebpf]
+process_exec = true
+privilege_change = true
+outbound_connect = true
+
+[rules]
+bundled = true
+dir = "/etc/otea/rules.d"
+
+[rules.params."priv.unexpected_root"]
+extra_expected = []
+
+[responder]
+default_block_duration = "1h"
+max_block_duration = "24h"
+max_blocked_entries = 10000

@@ -20,7 +20,7 @@ Same list as `architecture.md` (section 3) and the commit scopes in
 
 | Crate | Phase | License | Main external dependencies |
 |-------|-------|---------|----------------------------|
-| `otea-core` | 1 | Apache-2.0 | `serde`, `time`, `uuid`, `ipnet`, `blake3`, `thiserror` |
+| `otea-core` | 1 | Apache-2.0 | `serde`, `toml`, `time`, `uuid`, `ipnet`, `blake3`, `thiserror` |
 | `otea-platform` | 1 | Apache-2.0 | `rustix` |
 | `otea-store` | 1 | Apache-2.0 | `sqlx` |
 | `otea-ebpf-monitor` | 1 | Apache-2.0 | `aya` |
@@ -142,7 +142,7 @@ Svelte confirmed by the author (see ADR-0011).
 | `cargo test` (+ `cargo-nextest` optional) | Unit and integration tests | Standard |
 | `otea rules test` | Detection tests of the bundled rules | Every rule carries cases that must and must not trigger (ADR-0017) |
 | `proptest` | Property tests for decoders, parsers and the hash chain | Finds edge cases examples miss |
-| `cargo-fuzz` | Fuzzing every decoder and parser of untrusted input | Parsers are the main attack surface |
+| `cargo-fuzz` (`libfuzzer-sys` in `fuzz/`) | Fuzzing every decoder and parser of untrusted input | Parsers are the main attack surface |
 | `cargo-deny` | Licenses (ADR-0015), banned crates, duplicate versions, advisories | One policy file enforced in CI |
 | `cargo-audit` | RustSec advisories | Second, independent advisory check |
 | `cargo-deb`, `cargo-generate-rpm` | Packages | Native packages from Cargo metadata |

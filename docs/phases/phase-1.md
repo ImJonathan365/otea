@@ -74,7 +74,7 @@ data_dir = "/var/lib/otea"
 on_stop = "keep"                 # "keep" | "remove"
 
 [storage]
-retention = "90d"                # minimum 7d, greater than max_block_duration
+retention = "90d"                # 7d to 3650d, greater than max_block_duration
 max_db_size = "512MB"
 
 [allowlist]
@@ -99,8 +99,8 @@ dir = "/etc/otea/rules.d"
 extra_expected = []              # added to the built-in list of privilege brokers
 
 [responder]
-default_block_duration = "1h"
-max_block_duration = "24h"
+default_block_duration = "1h"      # 1m to 30d, at most max_block_duration
+max_block_duration = "24h"         # 1m to 30d
 max_blocked_entries = 10000
 ```
 

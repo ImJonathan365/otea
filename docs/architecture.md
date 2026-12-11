@@ -210,6 +210,9 @@ Field provenance:
 - `untrusted` text lives only in the `untrusted` envelope: escaped, truncated,
   without control characters or invisible Unicode. A new field is `untrusted`
   until classified otherwise.
+- A trusted text value that an attacker can influence (paths, names) keeps
+  its exact bytes for rule matching and is demoted to the envelope on output
+  when it contains forbidden characters (ADR-0031).
 - Alerts, action state changes, incidents, evidence snapshots, notifications
   sent, baseline changes and AI calls are also appended as events, so the hash
   chain covers the full history.
@@ -221,6 +224,14 @@ Field provenance:
   Otea-specific fields (`seq`, hash chain, provenance) travel in a documented
   extension. The chain is computed over the canonical binary encoding of
   ADR-0005, not over JSON.
+
+Severity mapping to OCSF `severity_id` (author decision, `progress.md`):
+
+| Otea severity | OCSF `severity_id` |
+|---------------|--------------------|
+| `Info` | 1 Informational |
+| `Warning` | 3 Medium |
+| `Critical` | 5 Critical |
 
 Storage tiers (ADR-0027):
 
@@ -430,7 +441,6 @@ configuration, kept by remove and deleted by purge.
 - The adapter chosen for the AI interface: decided at the close of Phase 3
   with the measurements of ADR-0029 and recorded in a new ADR.
 - Location and format of the investigation skill in the repository.
-- Mapping of Otea's three severities to the OCSF severity scale (ADR-0018).
 - How the upstream DNS servers are obtained for the implicit allowlist when
   `systemd-resolved` is in use: `/etc/resolv.conf` then lists only
   `127.0.0.53`, which loopback already covers, and the real resolvers are
@@ -441,6 +451,9 @@ configuration, kept by remove and deleted by purge.
   record.
 - Which storage tier holds baseline deviation events that raise no alert
   (Phase 2 file).
+- The OCSF class of `Action` and `System` events: provisionally Base Event
+  (`class_uid` 0, `activity_id` 0) in `otea-core`; revisit before
+  `events list --json` prints them (FR-1.6).
 
 Resolved: protection of services published from containers is decided by
 ADR-0025 (Phase 5); the chain layout by ADR-0026; what is stored when no rule

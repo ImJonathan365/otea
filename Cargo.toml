@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["bins/*"]
+members = ["bins/*", "crates/*"]
 
 [workspace.package]
 version = "0.0.0"
@@ -9,6 +9,12 @@ rust-version = "1.100"
 repository = "https://github.com/ImJonathan365/otea"
 
 [workspace.dependencies]
+ipnet = { version = "2.12", default-features = false, features = ["std"] }
+proptest = "1"
+thiserror = "2.0"
+time = { version = "0.3", default-features = false, features = ["std"] }
+toml = { version = "1.2", default-features = false, features = ["parse", "serde", "std"] }
+uuid = { version = "1.28", default-features = false, features = ["std", "v7"] }
 
 [workspace.lints.rust]
 # `deny`, not `forbid`: the two eBPF crates allow it item by item next to each

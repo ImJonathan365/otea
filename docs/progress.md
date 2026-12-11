@@ -10,8 +10,8 @@ end of every task. Keep entries factual and short. Newest log entry first.
 | Current phase | 1 - Standalone behavior core |
 | Phase status | In progress |
 | Last released tag | none |
-| Active branch | none (feat/workspace-skeleton in review) |
-| Next step | Task 2 of the Phase 1 board (pending decisions are resolved before the task that needs each one) |
+| Active branch | none (feat/core-types in review) |
+| Next step | Task 3 (`core` + `store`: EventStore, SQLite, hash chain) |
 | Blockers | Pending decisions needed before their Phase 1 task (see below) |
 
 ## Phase status
@@ -35,14 +35,14 @@ pull request. Status: `todo`, `in progress`, `done`.
 | # | Task | Covers | Status |
 |---|------|--------|--------|
 | 1 | Workspace skeleton, toolchain pin, CI, `deny.toml` with license policy, `SECURITY.md`, license files | NFR-1.10, NFR-1.16 | done |
-| 2 | `core`: Event aligned with OCSF, field provenance and untrusted envelope, Alert, Action, ActivityRecord, Severity, config types and validation | FR-1.1, FR-1.6, FR-1.30 | todo |
+| 2 | `core`: Event aligned with OCSF, field provenance and untrusted envelope, Alert, Action, ActivityRecord, Severity, config types and validation | FR-1.1, FR-1.6, FR-1.30 | done |
 | 3 | `core` + `store`: EventStore trait, SQLite implementation, hash chain, `verify` | FR-1.17, FR-1.18 | todo |
 | 3b | `store`: retention, size cap, incremental vacuum, checkpoints | FR-1.22, NFR-1.13 | todo |
 | 4 | `platform`: trait, Debian implementation (service accounts), RHEL stub | NFR-1.11 | todo |
 | 5 | `ebpf`: build pipeline for `ebpf-programs`, loading, capability probing; attach the three probes of ADR-0028 and run the lockdown check with Secure Boot enabled and disabled, result recorded here | FR-1.5, NFR-1.3, NFR-1.14 | todo |
 | 6 | `ebpf`: process execution probe (tracepoint) and decoder, fuzz target | FR-1.2, NFR-1.4 | todo |
 | 7 | `ebpf`: privilege change (fentry, kprobe fallback) and outbound connection (tracepoint) probes and decoders, fuzz targets | FR-1.3, FR-1.4, NFR-1.4 | todo |
-| 8 | `rules`: versioned rule format (`version: 1`, `sequence` reserved), YAML loading and validation, `rules check`, fuzz target | FR-1.7, FR-1.8, FR-1.24, NFR-1.8 | todo |
+| 8 | `rules`: versioned rule format (`version: 1`, `sequence` reserved), YAML loading and validation, `rules check`, fuzz target; `Alert::summary` becomes a newtype built only from rule static text, forbidden characters rejected at load (author decision 2026-12-10) | FR-1.7, FR-1.8, FR-1.24, NFR-1.8 | todo |
 | 9 | `rules`: evaluation engine with single-event matches and sliding-window thresholds, bounded state, `rules test` | FR-1.7, FR-1.8, NFR-1.5 | todo |
 | 10 | `rules/`: bundled rules with ATT&CK mapping and test cases; CI job | FR-1.9 to FR-1.11, NFR-1.15 | todo |
 | 11 | `store`: activity log table in `activity.db`, writing, aggregation, retention, size cap, `ActivityEvicted` | FR-1.25 to FR-1.27, NFR-1.5, NFR-1.8 | todo |
@@ -51,7 +51,7 @@ pull request. Status: `todo`, `in progress`, `done`.
 | 14 | `responder`: policy, allowlist with implicit entries, modes, limits, fake backend | FR-1.14 to FR-1.16 | todo |
 | 15 | `responder`: nftables backend with `input` and `output` chains and shared sets (ADR-0026), reconcile, teardown | FR-1.13, FR-1.19, NFR-1.1, NFR-1.2 | todo |
 | 16 | `otea` binary: pipeline wiring, terminal alerts, signals, `on_stop` | FR-1.12, FR-1.21, FR-1.23 | todo |
-| 17 | CLI subcommands, including `teardown --purge` | FR-1.20 | todo |
+| 17 | CLI subcommands, including `teardown --purge` (purge deletes only what Otea created: known names or marker, owned by Otea, never a mount point) | FR-1.20 | todo |
 | 18 | Laptop acceptance run, measurements, phase close | AC-1.1 to AC-1.37 | todo |
 
 ## Acceptance criteria tracker (current phase)
@@ -60,6 +60,9 @@ pull request. Status: `todo`, `in progress`, `done`.
 |-----------|--------|----------|
 | AC-1.30 | Met | `SECURITY.md` names GitHub private vulnerability reporting, enabled in repo settings |
 | AC-1.28 | Partial | CI jobs of NFR-1.10 exist; `rules test` job added in task 10 |
+| AC-1.9 | Partial | `otea-core` envelope escapes forbidden chars and demotes unsafe trusted paths (`tests/sanitize.rs`); end-to-end check needs the decoder |
+| AC-1.15 | Partial | Config validation names the full dotted key for unknown and invalid values (`config/tests.rs`); `check-config` command pending |
+| AC-1.18 | Partial | `enforce` without an operator allowlist entry is rejected (`config/tests.rs`); daemon start check pending |
 | Other AC-1.x | Not verified | - |
 
 Split this row into one row per criterion when verification starts.
@@ -74,10 +77,10 @@ Each is recorded under "Open decisions" in the file named.
 | 2 | Exact rule syntax (conditions, thresholds, platform values, high-signal mark) | Before task 8 of Phase 1 | `architecture.md` |
 | 3 | Whether a bundled rule with `block_ip` ships in Phase 1 | Before task 10 of Phase 1 | `phases/phase-1.md` |
 | 4 | Final ATT&CK ids of bundled rules; default privilege broker list | During Phase 1 | `phases/phase-1.md` |
-| 5 | Mapping of the three severities to the OCSF scale | Before task 2 of Phase 1 | `architecture.md` |
 | 7 | Lockdown check: do the three probes work with Secure Boot enabled (verification, not a design choice) | Task 5 of Phase 1 | `platform-support.md`, `security-model.md` |
 | 8 | Upstream DNS servers for the implicit allowlist under `systemd-resolved` | Before task 14 of Phase 1 | `architecture.md`, `platform-support.md`, `phases/phase-1.md` |
 | 9 | Per-PID context for alerts when activity records are aggregated without every PID | Before task 13 of Phase 1 | `architecture.md`, `phases/phase-1.md` |
+| 27 | OCSF class of `Action` and `System` events (provisionally Base Event 0) | Before task 17 of Phase 1 | `architecture.md` |
 | 26 | CI check that no Apache-2.0 crate has an AGPL-3.0 crate in its dependency graph (implementation item, not a choice) | Before the first AGPL-3.0 component (Phase 6) | `workflow.md` section 4 |
 | 10 | Licensing and packaging of the AGPL-3.0 dashboard embedded in the Apache-2.0 `otead` (ADR-0011 with ADR-0015) | Before Phase 6 | ADR-0015 |
 | 11 | Process-level actions (suspend or kill): whether ever allowed, and under which safeguards | Unscheduled | `architecture.md` |
@@ -119,6 +122,7 @@ Each is recorded under "Open decisions" in the file named.
 | 23 | `SECURITY.md` reporting channel and deadlines | GitHub private vulnerability reporting; acknowledgment within 7 days; fix or mitigation within 90 days (30 for critical); only the latest release supported | `SECURITY.md`, `workflow.md` |
 | 24 | License of `rules/`, `packaging/` and `fuzz/` | Apache-2.0, as they ship with `otea` and `otead` | `LICENSES.md`, `architecture.md` |
 | 25 | Updates of pinned CI actions and crates | Dependabot weekly pull requests to `dev`; the author merges | `workflow.md` |
+| 26 | Mapping of the three severities to OCSF `severity_id` | Info = 1 (Informational), Warning = 3 (Medium), Critical = 5 (Critical) | `architecture.md` |
 
 ## Session log
 
@@ -135,6 +139,20 @@ Template (copy, fill, place at the top of the log):
 - Deviations: <differences from the docs and where they were recorded, or "none">
 - Next: <the single next step>
 ```
+
+### 2026-12-10 - `core` types, provenance envelope, config validation
+- Branch / PR: feat/core-types / PR to dev
+- Covers: FR-1.1, FR-1.6, FR-1.30; bases of AC-1.9, AC-1.15, AC-1.18
+- Done: `otea-core` Event (OCSF class mapping), Alert, Action,
+  ActivityRecord, Severity, ids; untrusted envelope and `TrustedPath`
+  demotion (ADR-0031); config walker with bounded durations and sizes.
+- Evidence: fmt ok, clippy -D warnings ok, 49 tests passed, deny ok; fuzz
+  smoke 60 s: core_config 484k runs, core_sanitize 508k runs, 0 crashes
+- Reviews: tech-lead pass (2 rounds), security-auditor pass (2 rounds)
+- Decisions: ADR-0031 (with point 6, detector scans attacker-influenced
+  trusted text); resolved 26; pending 27; tier 2 a-n in the PR
+- Deviations: none
+- Next: task 3 of the Phase 1 board
 
 ### 2026-12-10 - Workspace skeleton, CI, license policy, SECURITY.md
 - Branch / PR: feat/workspace-skeleton / PR to dev
