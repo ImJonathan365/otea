@@ -10,8 +10,8 @@ end of every task. Keep entries factual and short. Newest log entry first.
 | Current phase | 1 - Standalone behavior core |
 | Phase status | In progress |
 | Last released tag | none |
-| Active branch | feat/core-types |
-| Next step | Finish task 2 (`core` types) |
+| Active branch | none (feat/core-types in review) |
+| Next step | Task 3 (`core` + `store`: EventStore, SQLite, hash chain) |
 | Blockers | Pending decisions needed before their Phase 1 task (see below) |
 
 ## Phase status
@@ -35,7 +35,7 @@ pull request. Status: `todo`, `in progress`, `done`.
 | # | Task | Covers | Status |
 |---|------|--------|--------|
 | 1 | Workspace skeleton, toolchain pin, CI, `deny.toml` with license policy, `SECURITY.md`, license files | NFR-1.10, NFR-1.16 | done |
-| 2 | `core`: Event aligned with OCSF, field provenance and untrusted envelope, Alert, Action, ActivityRecord, Severity, config types and validation | FR-1.1, FR-1.6, FR-1.30 | in progress |
+| 2 | `core`: Event aligned with OCSF, field provenance and untrusted envelope, Alert, Action, ActivityRecord, Severity, config types and validation | FR-1.1, FR-1.6, FR-1.30 | done |
 | 3 | `core` + `store`: EventStore trait, SQLite implementation, hash chain, `verify` | FR-1.17, FR-1.18 | todo |
 | 3b | `store`: retention, size cap, incremental vacuum, checkpoints | FR-1.22, NFR-1.13 | todo |
 | 4 | `platform`: trait, Debian implementation (service accounts), RHEL stub | NFR-1.11 | todo |
@@ -60,6 +60,9 @@ pull request. Status: `todo`, `in progress`, `done`.
 |-----------|--------|----------|
 | AC-1.30 | Met | `SECURITY.md` names GitHub private vulnerability reporting, enabled in repo settings |
 | AC-1.28 | Partial | CI jobs of NFR-1.10 exist; `rules test` job added in task 10 |
+| AC-1.9 | Partial | `otea-core` envelope escapes forbidden chars and demotes unsafe trusted paths (`tests/sanitize.rs`); end-to-end check needs the decoder |
+| AC-1.15 | Partial | Config validation names the full dotted key for unknown and invalid values (`config/tests.rs`); `check-config` command pending |
+| AC-1.18 | Partial | `enforce` without an operator allowlist entry is rejected (`config/tests.rs`); daemon start check pending |
 | Other AC-1.x | Not verified | - |
 
 Split this row into one row per criterion when verification starts.
@@ -136,6 +139,20 @@ Template (copy, fill, place at the top of the log):
 - Deviations: <differences from the docs and where they were recorded, or "none">
 - Next: <the single next step>
 ```
+
+### 2026-12-10 - `core` types, provenance envelope, config validation
+- Branch / PR: feat/core-types / PR to dev
+- Covers: FR-1.1, FR-1.6, FR-1.30; bases of AC-1.9, AC-1.15, AC-1.18
+- Done: `otea-core` Event (OCSF class mapping), Alert, Action,
+  ActivityRecord, Severity, ids; untrusted envelope and `TrustedPath`
+  demotion (ADR-0031); config walker with bounded durations and sizes.
+- Evidence: fmt ok, clippy -D warnings ok, 49 tests passed, deny ok; fuzz
+  smoke 60 s: core_config 484k runs, core_sanitize 508k runs, 0 crashes
+- Reviews: tech-lead pass (2 rounds), security-auditor pass (2 rounds)
+- Decisions: ADR-0031 (with point 6, detector scans attacker-influenced
+  trusted text); resolved 26; pending 27; tier 2 a-n in the PR
+- Deviations: none
+- Next: task 3 of the Phase 1 board
 
 ### 2026-12-10 - Workspace skeleton, CI, license policy, SECURITY.md
 - Branch / PR: feat/workspace-skeleton / PR to dev
