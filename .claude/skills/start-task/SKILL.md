@@ -33,6 +33,14 @@ description: Begin an Otea development task. Use at the start of a session when 
    - Whether you will close the task (commit, push, PR) at the end without
      asking again.
    End with the approval question on its own line.
-8. Wait for the author's approval before writing code. If the task conflicts
-   with the docs, do not start: explain the conflict and recommend a way out.
+8. Plan approval:
+   - **Delegated** (default): if the plan has no tier 3 item and the task does
+     not need the `security-auditor`, ask the `decision-maker` to approve it.
+     On `PLAN: APPROVED`, show the author the plan in at most 8 lines as
+     information and start working; do not wait.
+   - **Author**: if the plan has a tier 3 item, the task needs the
+     `security-auditor`, it is the first task of a phase, or the
+     `decision-maker` escalates, wait for the author's approval.
+   - If the task conflicts with the docs, do not start: explain the conflict
+     and recommend a way out.
 9. Mark the task `in progress` in `docs/progress.md` and set "Active branch".

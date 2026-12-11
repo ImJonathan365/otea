@@ -17,6 +17,7 @@ description: Save the state of the current Otea task so a fresh session can cont
    Done: <what is finished, with file paths>
    In progress: <what was being done and the exact next step>
    Reviews: <reviewer: verdict, open findings by number>
+   Decisions: see .otea-work/decisions/<branch>.md
    Build state: <fmt/clippy/test result, or "broken: reason">
    Waiting on the author: <questions or privileged tests, or "nothing">
    Files to read first: <3 to 6 paths>
