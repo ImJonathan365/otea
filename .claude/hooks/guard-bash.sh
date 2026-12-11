@@ -11,6 +11,10 @@ cmd="$(json_field "$input" '.tool_input.command')"
 # Start of a command: line start or after ; & | ( or a space-separated `&&`.
 s='(^|[;&|(`]|\$\()[[:space:]]*'
 
+# Arguments of one command only: stop at separators so later commands
+# (for example `gh pr create --base dev`) do not match.
+a='[^;&|`)]*'
+
 matches() { printf '%s' "$cmd" | grep -Eq -- "$1"; }
 
 matches "${s}sudo([[:space:]]|$)" \
@@ -49,10 +53,10 @@ matches "rm[[:space:]]+(-[a-zA-Z]*[rR][a-zA-Z]*[[:space:]]+)+(/|~|\\\$HOME|\.\.)
 matches "(curl|wget)[^|]*\|[[:space:]]*(sudo[[:space:]]+)?(ba|z)?sh" \
   && block "piping downloads into a shell is not allowed."
 
-matches "${s}git[[:space:]]+push.*(--force|--force-with-lease|[[:space:]]-f([[:space:]]|$)|[[:space:]]\+)" \
+matches "${s}git[[:space:]]+push${a}(--force|--force-with-lease|[[:space:]]-f([[:space:]]|$)|[[:space:]]\+)" \
   && block "force-push is not allowed."
 
-matches "${s}git[[:space:]]+push.*[[:space:]:](main|dev)([[:space:]]|$)" \
+matches "${s}git[[:space:]]+push${a}[[:space:]:+](main|dev)([[:space:]]|$)" \
   && block "pushing to main or dev is not allowed. Push the task branch and open a pull request."
 
 matches "${s}git[[:space:]]+(reset[[:space:]]+--hard|clean[[:space:]]+-[a-zA-Z]*f|checkout[[:space:]]+--[[:space:]]+\.)" \
