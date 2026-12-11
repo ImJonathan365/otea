@@ -8,17 +8,17 @@ end of every task. Keep entries factual and short. Newest log entry first.
 | Field | Value |
 |-------|-------|
 | Current phase | 1 - Standalone behavior core |
-| Phase status | Not started |
+| Phase status | In progress |
 | Last released tag | none |
-| Active branch | none |
-| Next step | Task 1 of the Phase 1 board (pending decisions are resolved before the task that needs each one) |
+| Active branch | none (feat/workspace-skeleton in review) |
+| Next step | Task 2 of the Phase 1 board (pending decisions are resolved before the task that needs each one) |
 | Blockers | Pending decisions needed before their Phase 1 task (see below) |
 
 ## Phase status
 
 | Phase | Name | Status | Tag | Closed on |
 |-------|------|--------|-----|-----------|
-| 1 | Standalone behavior core | Not started | - | - |
+| 1 | Standalone behavior core | In progress | - | - |
 | 1.5 | Hardened daemon | Not started | - | - |
 | 2 | Baseline and high-value signals | Not started | - | - |
 | 3 | AI interface | Not started | - | - |
@@ -34,7 +34,7 @@ pull request. Status: `todo`, `in progress`, `done`.
 
 | # | Task | Covers | Status |
 |---|------|--------|--------|
-| 1 | Workspace skeleton, toolchain pin, CI, `deny.toml` with license policy, `SECURITY.md`, license files | NFR-1.10, NFR-1.16 | todo |
+| 1 | Workspace skeleton, toolchain pin, CI, `deny.toml` with license policy, `SECURITY.md`, license files | NFR-1.10, NFR-1.16 | done |
 | 2 | `core`: Event aligned with OCSF, field provenance and untrusted envelope, Alert, Action, ActivityRecord, Severity, config types and validation | FR-1.1, FR-1.6, FR-1.30 | todo |
 | 3 | `core` + `store`: EventStore trait, SQLite implementation, hash chain, `verify` | FR-1.17, FR-1.18 | todo |
 | 3b | `store`: retention, size cap, incremental vacuum, checkpoints | FR-1.22, NFR-1.13 | todo |
@@ -58,7 +58,9 @@ pull request. Status: `todo`, `in progress`, `done`.
 
 | Criterion | Status | Evidence |
 |-----------|--------|----------|
-| AC-1.1 to AC-1.37 | Not verified | - |
+| AC-1.30 | Met | `SECURITY.md` names GitHub private vulnerability reporting, enabled in repo settings |
+| AC-1.28 | Partial | CI jobs of NFR-1.10 exist; `rules test` job added in task 10 |
+| Other AC-1.x | Not verified | - |
 
 Split this row into one row per criterion when verification starts.
 
@@ -73,10 +75,10 @@ Each is recorded under "Open decisions" in the file named.
 | 3 | Whether a bundled rule with `block_ip` ships in Phase 1 | Before task 10 of Phase 1 | `phases/phase-1.md` |
 | 4 | Final ATT&CK ids of bundled rules; default privilege broker list | During Phase 1 | `phases/phase-1.md` |
 | 5 | Mapping of the three severities to the OCSF scale | Before task 2 of Phase 1 | `architecture.md` |
-| 6 | Reporting channel and deadlines for `SECURITY.md` | Before task 1 of Phase 1 | `workflow.md` |
 | 7 | Lockdown check: do the three probes work with Secure Boot enabled (verification, not a design choice) | Task 5 of Phase 1 | `platform-support.md`, `security-model.md` |
 | 8 | Upstream DNS servers for the implicit allowlist under `systemd-resolved` | Before task 14 of Phase 1 | `architecture.md`, `platform-support.md`, `phases/phase-1.md` |
 | 9 | Per-PID context for alerts when activity records are aggregated without every PID | Before task 13 of Phase 1 | `architecture.md`, `phases/phase-1.md` |
+| 26 | CI check that no Apache-2.0 crate has an AGPL-3.0 crate in its dependency graph (implementation item, not a choice) | Before the first AGPL-3.0 component (Phase 6) | `workflow.md` section 4 |
 | 10 | Licensing and packaging of the AGPL-3.0 dashboard embedded in the Apache-2.0 `otead` (ADR-0011 with ADR-0015) | Before Phase 6 | ADR-0015 |
 | 11 | Process-level actions (suspend or kill): whether ever allowed, and under which safeguards | Unscheduled | `architecture.md` |
 | 12 | Systemd hardening values compatible with eBPF under `CAP_BPF` and `CAP_PERFMON` only | Phase 1.5 | `security-model.md` |
@@ -114,6 +116,9 @@ Each is recorded under "Open decisions" in the file named.
 | 20 | How the layer tells an AI caller from an operator | Two roles from two sockets and groups (`otea`, `otea-ai`), checked with `SO_PEERCRED` on every request; AI role limited to Read, Hunt and Propose | ADR-0030 |
 | 21 | Off-host AI clients before Phase 6 | SSH local socket forwarding to `otead-ai.sock` with a dedicated account and restricted key; no new listener | ADR-0030 |
 | 22 | Evaluation metric | All tokens of all runs divided by correct runs; proposals below 80 % success with any model are discarded | ADR-0030 |
+| 23 | `SECURITY.md` reporting channel and deadlines | GitHub private vulnerability reporting; acknowledgment within 7 days; fix or mitigation within 90 days (30 for critical); only the latest release supported | `SECURITY.md`, `workflow.md` |
+| 24 | License of `rules/`, `packaging/` and `fuzz/` | Apache-2.0, as they ship with `otea` and `otead` | `LICENSES.md`, `architecture.md` |
+| 25 | Updates of pinned CI actions and crates | Dependabot weekly pull requests to `dev`; the author merges | `workflow.md` |
 
 ## Session log
 
@@ -130,6 +135,19 @@ Template (copy, fill, place at the top of the log):
 - Deviations: <differences from the docs and where they were recorded, or "none">
 - Next: <the single next step>
 ```
+
+### 2026-12-10 - Workspace skeleton, CI, license policy, SECURITY.md
+- Branch / PR: feat/workspace-skeleton / PR to dev
+- Covers: NFR-1.10, NFR-1.16, AC-1.30, AC-1.28 (partial)
+- Done: Cargo workspace with shared lints (`unsafe_code = "deny"`, crates
+  forbid), toolchain pin 1.100.1, `bins/otea`; CI workflow, dependabot,
+  `deny.toml`; `SECURITY.md`, license files and `LICENSES.md`.
+- Evidence: fmt ok, clippy -D warnings ok, test 1 passed, cargo deny ok,
+  cargo audit clean
+- Reviews: tech-lead pass (2 rounds), security-auditor pass (2 rounds)
+- Decisions: resolved decisions 23 to 25; pending 26 added
+- Deviations: none
+- Next: task 2 of the Phase 1 board
 
 ### 2026-12-08 - AI caller identity, off-host transport and metric (ADR-0030)
 - Branch / PR: n/a
