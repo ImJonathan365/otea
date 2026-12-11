@@ -34,6 +34,9 @@
 5. Rules always evaluate the exact trusted bytes, never the output field or
    the envelope. A test proves that a binary in `/tmp` whose name contains a
    bidirectional control still raises `exec.from_tmp`.
+6. The injection detector of ADR-0021 point 7 also scans attacker-influenced
+   `trusted` text (paths, file names), since printable instruction-shaped text
+   stays in its normal field (author decision 2026-12-10).
 
 ## Consequences
 
