@@ -29,7 +29,7 @@ older one marks it as amended in the old ADR's status line.
 | [0018](0018-event-schema-aligned-with-ocsf.md) | Event schema aligned with OCSF | Accepted |
 | [0019](0019-central-and-hosted-offering-principles.md) | Central and hosted offering principles | Accepted |
 | [0020](0020-ai-agent-interface-over-mcp.md) | AI agent interface over MCP with bounded capabilities | Accepted (amended by 0029) |
-| [0021](0021-attacker-controlled-data-for-ai-consumers.md) | Handling attacker-controlled data for AI consumers | Accepted |
+| [0021](0021-attacker-controlled-data-for-ai-consumers.md) | Handling attacker-controlled data for AI consumers | Accepted (amended by 0031) |
 | [0022](0022-behavior-baseline-learning-mode.md) | Behavior baseline (learning mode) | Accepted |
 | [0023](0023-external-chain-anchoring-and-agent-heartbeat.md) | External chain anchoring and agent heartbeat | Accepted |
 | [0024](0024-cryptographic-agility-and-post-quantum-plan.md) | Cryptographic agility and post-quantum plan | Accepted |
@@ -39,7 +39,7 @@ older one marks it as amended in the old ADR's status line.
 | [0028](0028-ebpf-attach-points-and-privilege-boundary.md) | eBPF attach points and privilege boundary | Accepted |
 | [0029](0029-ai-interface-capability-layer-and-evaluated-adapters.md) | AI interface: transport-independent capability layer and evaluated adapters | Accepted (amended by 0030) |
 | [0030](0030-ai-caller-identity-remote-transport-and-metric.md) | AI caller identity, off-host transport and evaluation metric | Accepted |
-| [0031](0031-attacker-influenced-text-in-trusted-fields.md) | Attacker-influenced text in trusted fields | Proposed |
+| [0031](0031-attacker-influenced-text-in-trusted-fields.md) | Attacker-influenced text in trusted fields | Accepted |
 
 ## Relations
 

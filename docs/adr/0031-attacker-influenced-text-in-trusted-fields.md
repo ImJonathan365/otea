@@ -1,6 +1,6 @@
 # ADR-0031: Attacker-influenced text in trusted fields
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-10
 - Amends: ADR-0021 (meaning of `trusted` for text values)
 
