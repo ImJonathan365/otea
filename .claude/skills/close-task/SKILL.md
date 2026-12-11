@@ -52,11 +52,15 @@ the task at the end. Stop at the first failing step and report.
    ## Reviews
    tech-lead: PASS; security-auditor: PASS | n/a; detection-engineer: PASS | n/a
 
+   ## Decisions (tier 2, delegated)
+   <one line each from .otea-work/decisions/<branch>.md, or "none">
+
    Refs: FR-x.y, AC-x.y
    ```
 
 8. Delete `.otea-work/handoff.md` if it belongs to this task.
-9. Tell the author in at most 4 lines: the PR link, anything they must test or
-   decide, and your recommendation for the next task.
+9. Tell the author in at most 4 lines: the PR link, the number of delegated
+   decisions (they are in the PR), anything they must test or decide, and your
+   recommendation for the next task.
 10. Never push to `main` or `dev`, never force-push, never merge the pull
     request. The author merges on GitHub.
