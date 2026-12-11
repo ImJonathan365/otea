@@ -24,8 +24,11 @@ impl EventId {
     /// Creates an identifier ordered by `time`; core reads no clock, so the caller supplies it.
     /// Times before the Unix epoch map to the epoch.
     pub fn from_time(time: OffsetDateTime) -> Self {
-        let seconds = u64::try_from(time.unix_timestamp()).unwrap_or(0);
-        let ts = Timestamp::from_unix(NoContext, seconds, time.nanosecond());
+        let (seconds, nanos) = match u64::try_from(time.unix_timestamp()) {
+            Ok(seconds) => (seconds, time.nanosecond()),
+            Err(_) => (0, 0),
+        };
+        let ts = Timestamp::from_unix(NoContext, seconds, nanos);
         Self(Uuid::new_v7(ts))
     }
 
