@@ -10,8 +10,8 @@ end of every task. Keep entries factual and short. Newest log entry first.
 | Current phase | 1 - Standalone behavior core |
 | Phase status | In progress |
 | Last released tag | none |
-| Active branch | none (feat/core-types in review) |
-| Next step | Task 3 (`core` + `store`: EventStore, SQLite, hash chain) |
+| Active branch | feat/event-store |
+| Next step | Implement task 3 (`core` + `store`: EventStore, SQLite, hash chain) |
 | Blockers | Pending decisions needed before their Phase 1 task (see below) |
 
 ## Phase status
@@ -36,7 +36,7 @@ pull request. Status: `todo`, `in progress`, `done`.
 |---|------|--------|--------|
 | 1 | Workspace skeleton, toolchain pin, CI, `deny.toml` with license policy, `SECURITY.md`, license files | NFR-1.10, NFR-1.16 | done |
 | 2 | `core`: Event aligned with OCSF, field provenance and untrusted envelope, Alert, Action, ActivityRecord, Severity, config types and validation | FR-1.1, FR-1.6, FR-1.30 | done |
-| 3 | `core` + `store`: EventStore trait, SQLite implementation, hash chain, `verify` | FR-1.17, FR-1.18 | todo |
+| 3 | `core` + `store`: EventStore trait, SQLite implementation, hash chain, `verify` | FR-1.17, FR-1.18 | in progress |
 | 3b | `store`: retention, size cap, incremental vacuum, checkpoints | FR-1.22, NFR-1.13 | todo |
 | 4 | `platform`: trait, Debian implementation (service accounts), RHEL stub | NFR-1.11 | todo |
 | 5 | `ebpf`: build pipeline for `ebpf-programs`, loading, capability probing; attach the three probes of ADR-0028 and run the lockdown check with Secure Boot enabled and disabled, result recorded here | FR-1.5, NFR-1.3, NFR-1.14 | todo |
