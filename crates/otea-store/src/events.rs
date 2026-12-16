@@ -175,11 +175,16 @@ async fn create_private(path: &Path) -> Result<(), StoreError> {
 }
 
 async fn tighten_mode(path: &Path) -> Result<(), StoreError> {
-    let meta = match tokio::fs::metadata(path).await {
+    let meta = match tokio::fs::symlink_metadata(path).await {
         Ok(meta) => meta,
         Err(e) if e.kind() == ErrorKind::NotFound => return Ok(()),
         Err(e) => return Err(e.into()),
     };
+    // chmod follows links; never change the mode of a file outside data_dir.
+    if meta.file_type().is_symlink() {
+        tracing::warn!(path = %path.display(), "database file is a symlink, mode left unchanged");
+        return Ok(());
+    }
     let mode = meta.permissions().mode() & 0o777;
     if mode & !PRIVATE_MODE != 0 {
         tracing::warn!(
