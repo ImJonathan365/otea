@@ -1,12 +1,13 @@
 //! `otea verify` end to end: output and exit codes (FR-1.18, FR-1.20, AC-1.13).
 #![allow(clippy::unwrap_used)]
 
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 use otea_core::{Event, EventKind, EventStore, HostId, Severity, Source, SystemEvent};
-use otea_store::{EVENTS_DB, SqliteEventStore};
-use sqlx::sqlite::{SqliteConnectOptions, SqlitePool};
+use otea_store::SqliteEventStore;
+use otea_store::test_support::tamper;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
@@ -21,6 +22,7 @@ fn work_dir(name: &str) -> PathBuf {
         format!("[general]\ndata_dir = \"{}\"\n", dir.join("data").display()),
     )
     .unwrap();
+    set_mode(&dir.join("otea.toml"), 0o600);
     dir
 }
 
@@ -74,13 +76,12 @@ async fn intact_chain_prints_ok_and_exits_zero() {
 async fn edited_event_prints_broken_seq_and_exits_one() {
     let dir = work_dir("edited");
     fill(&dir, 3).await;
-    let db = SqliteConnectOptions::new().filename(dir.join("data").join(EVENTS_DB));
-    let pool = SqlitePool::connect_with(db).await.unwrap();
-    sqlx::query("UPDATE events SET severity = 1 WHERE seq = 2")
-        .execute(&pool)
-        .await
-        .unwrap();
-    pool.close().await;
+    tamper(
+        &dir.join("data"),
+        "UPDATE events SET severity = 1 WHERE seq = 2",
+    )
+    .await
+    .unwrap();
     let out = otea_verify(&dir.join("otea.toml"));
     assert!(
         stdout(&out).starts_with("chain broken at seq 2: "),
@@ -105,4 +106,20 @@ fn invalid_config_exits_two() {
     let out = otea_verify(&dir.join("otea.toml"));
     assert_eq!(out.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&out.stderr).contains("unknown_key"));
+}
+
+fn set_mode(path: &Path, mode: u32) {
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).unwrap();
+}
+
+/// NFR-1.8: a config others can write is refused before it is parsed.
+#[tokio::test]
+async fn group_writable_config_exits_two() {
+    let dir = work_dir("loose_config");
+    fill(&dir, 1).await;
+    set_mode(&dir.join("otea.toml"), 0o620);
+    let out = otea_verify(&dir.join("otea.toml"));
+    assert_eq!(out.status.code(), Some(2));
+    assert!(out.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("writable by group or others"));
 }

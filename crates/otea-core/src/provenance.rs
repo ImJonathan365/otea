@@ -127,10 +127,15 @@ impl UntrustedText {
         self.original_len
     }
 
-    /// Rebuilds a value read back from storage; `None` if `text` could not
-    /// have been produced by [`UntrustedText::sanitize`].
+    /// Rebuilds a value read back from storage; `None` if `text` is over the
+    /// limit, holds forbidden characters, or is shorter than an untruncated
+    /// input. Escape sequences are not re-parsed.
     pub(crate) fn from_stored(text: String, truncated: bool, original_len: usize) -> Option<Self> {
-        if text.len() > UNTRUSTED_FIELD_LIMIT || text.chars().any(is_forbidden) {
+        // Escaping never shrinks its input, so untruncated text is at least as long.
+        if text.len() > UNTRUSTED_FIELD_LIMIT
+            || text.chars().any(is_forbidden)
+            || (!truncated && text.len() < original_len)
+        {
             return None;
         }
         Some(Self {
@@ -448,6 +453,8 @@ mod tests {
         assert!(UntrustedText::from_stored("a\u{202E}".into(), false, 1).is_none());
         let long = "a".repeat(UNTRUSTED_FIELD_LIMIT + 1);
         assert!(UntrustedText::from_stored(long, true, 9000).is_none());
+        assert!(UntrustedText::from_stored("ab".into(), false, 3).is_none());
+        assert!(UntrustedText::from_stored("ab".into(), true, 3).is_some());
 
         let mut env = Untrusted::new();
         let v = UntrustedText::sanitize(b"v");

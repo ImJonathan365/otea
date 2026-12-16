@@ -831,7 +831,6 @@ dependencies = [
  "otea-core",
  "otea-platform",
  "otea-store",
- "sqlx",
  "time",
  "tokio",
  "uuid",
@@ -867,6 +866,7 @@ dependencies = [
  "thiserror",
  "time",
  "tokio",
+ "tracing",
  "uuid",
 ]
 

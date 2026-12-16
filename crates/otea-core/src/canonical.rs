@@ -12,8 +12,10 @@
 //! - Envelope field: key, escaped text, truncated `u8` (0 or 1), original
 //!   length `u64`.
 //!
-//! The decoder accepts only bytes the encoder can produce: no trailing bytes,
-//! no out-of-range values, every identifier and text field revalidated.
+//! The decoder rejects trailing bytes, out-of-range values, input over
+//! [`MAX_CANONICAL_LEN`] and lists over their caps, and revalidates every
+//! identifier and text field. Untrusted text is checked for limits and
+//! forbidden characters, not for being the exact output of the sanitizer.
 
 use std::borrow::Cow;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, SocketAddrV4, SocketAddrV6};
@@ -31,6 +33,15 @@ use crate::severity::Severity;
 
 /// Version of the canonical encoding produced by [`canonical_bytes`].
 pub const CANONICAL_VERSION: u8 = 1;
+
+/// Largest canonical encoding accepted; bounds memory when reading the store.
+pub const MAX_CANONICAL_LEN: usize = 128 * 1024;
+
+/// Most contributing event ids an alert may carry.
+pub const MAX_CONTRIBUTING_EVENTS: usize = 1024;
+
+/// Most probe names a `ProbesActive` event may carry.
+pub const MAX_PROBES: usize = 64;
 
 /// Error returned when bytes are not a valid canonical encoding.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -55,6 +66,9 @@ pub enum DecodeError {
     /// Bytes remain after the last field.
     #[error("trailing bytes after canonical encoding")]
     Trailing,
+    /// The input is longer than [`MAX_CANONICAL_LEN`].
+    #[error("canonical encoding longer than {MAX_CANONICAL_LEN} bytes")]
+    TooLong,
 }
 
 /// Encodes `event` deterministically; equal events give equal bytes.
@@ -78,6 +92,9 @@ pub fn canonical_bytes(event: &Event) -> Vec<u8> {
 
 /// Decodes bytes produced by [`canonical_bytes`], revalidating every field.
 pub fn decode_canonical(bytes: &[u8]) -> Result<Event, DecodeError> {
+    if bytes.len() > MAX_CANONICAL_LEN {
+        return Err(DecodeError::TooLong);
+    }
     let mut r = Reader(bytes);
     let version = r.u8()?;
     if version != CANONICAL_VERSION {
@@ -486,6 +503,9 @@ impl<'a> Reader<'a> {
             return Err(DecodeError::Invalid("summary"));
         }
         let (n, cap) = self.count()?;
+        if n > MAX_CONTRIBUTING_EVENTS {
+            return Err(DecodeError::Invalid("contributing events"));
+        }
         let mut contributing_events = Vec::with_capacity(cap);
         for _ in 0..n {
             contributing_events.push(EventId::from_uuid(self.uuid()?));
@@ -584,6 +604,9 @@ impl<'a> Reader<'a> {
         Ok(match self.u8()? {
             1 => {
                 let (n, cap) = self.count()?;
+                if n > MAX_PROBES {
+                    return Err(DecodeError::Invalid("probes"));
+                }
                 let mut probes = Vec::with_capacity(cap);
                 for _ in 0..n {
                     let name = self.string("probe name")?;
@@ -756,6 +779,39 @@ mod tests {
         }
         bytes.push(0);
         assert_eq!(decode_canonical(&bytes), Err(DecodeError::Trailing));
+    }
+
+    #[test]
+    fn rejects_input_over_the_length_cap() {
+        let bytes = vec![CANONICAL_VERSION; MAX_CANONICAL_LEN + 1];
+        assert_eq!(decode_canonical(&bytes), Err(DecodeError::TooLong));
+    }
+
+    #[test]
+    fn rejects_lists_over_their_caps() {
+        let probes = (0..=MAX_PROBES).map(|_| Cow::Borrowed("exec")).collect();
+        let bytes = canonical_bytes(&event(EventKind::System(SystemEvent::ProbesActive {
+            probes,
+        })));
+        assert_eq!(
+            decode_canonical(&bytes),
+            Err(DecodeError::Invalid("probes"))
+        );
+
+        let mut alert = samples()
+            .into_iter()
+            .find_map(|e| match e.kind {
+                EventKind::Alert(a) => Some(a),
+                _ => None,
+            })
+            .unwrap();
+        alert.contributing_events =
+            vec![EventId::from_uuid(Uuid::from_u128(9)); MAX_CONTRIBUTING_EVENTS + 1];
+        let bytes = canonical_bytes(&event(EventKind::Alert(alert)));
+        assert_eq!(
+            decode_canonical(&bytes),
+            Err(DecodeError::Invalid("contributing events"))
+        );
     }
 
     #[test]

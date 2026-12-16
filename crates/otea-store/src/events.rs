@@ -1,11 +1,11 @@
 //! `otea.db`: security events in a BLAKE3 hash chain (ADR-0005, FR-1.17).
 
-use std::fs::OpenOptions;
 use std::io::ErrorKind;
-use std::os::unix::fs::OpenOptionsExt;
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use otea_core::canonical::{DecodeError, MAX_CANONICAL_LEN, decode_canonical};
 use otea_core::chain::{ChainHash, ChainVerifier, HASH_LEN, link};
 use otea_core::{Appended, BreakReason, Event, EventStore, IndexColumns, VerifyReport};
 use sqlx::sqlite::{
@@ -16,13 +16,14 @@ use sqlx::{Row, SqliteConnection};
 use tokio::sync::Mutex;
 
 use crate::StoreError;
-use crate::schema::{CHAIN_FORMAT_VERSION, migrator};
+use crate::schema::{CHAIN_FORMAT_VERSION, expected_objects, migrator};
 
 /// File name of the security event database inside `data_dir`.
 pub const EVENTS_DB: &str = "otea.db";
 
 const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
-const VERIFY_PAGE: i64 = 512;
+const VERIFY_PAGE: i64 = 64;
+const PRIVATE_MODE: u32 = 0o600;
 
 /// SQLite implementation of [`EventStore`]; the single writer of `otea.db`.
 #[derive(Debug)]
@@ -38,7 +39,7 @@ impl SqliteEventStore {
     /// genesis value when absent.
     pub async fn open(data_dir: &Path) -> Result<Self, StoreError> {
         let path = data_dir.join(EVENTS_DB);
-        create_private(&path)?;
+        create_private(&path).await?;
         let options = SqliteConnectOptions::new()
             .filename(&path)
             .create_if_missing(false)
@@ -87,6 +88,8 @@ impl EventStore for SqliteEventStore {
         };
         let seq_db = i64::try_from(seq).map_err(|_| StoreError::Corrupt("seq overflow"))?;
         let (body, hash) = link(&prev, event);
+        // A body the decoder rejects would later look like tampering.
+        decode_canonical(&body).map_err(StoreError::InvalidEvent)?;
         let idx = IndexColumns::of(event);
         sqlx::query(
             "INSERT INTO events (seq, event_id, time_ms, severity, class_uid, body, prev_hash, hash)
@@ -120,7 +123,7 @@ impl EventStore for SqliteEventStore {
 /// Verifies `otea.db` in `data_dir` read-only, without a running writer.
 pub async fn verify_path(data_dir: &Path) -> Result<VerifyReport, StoreError> {
     let path: PathBuf = data_dir.join(EVENTS_DB);
-    if !path.try_exists()? {
+    if !tokio::fs::try_exists(&path).await? {
         return Err(StoreError::Io(std::io::Error::new(
             ErrorKind::NotFound,
             format!("{} not found", path.display()),
@@ -129,7 +132,10 @@ pub async fn verify_path(data_dir: &Path) -> Result<VerifyReport, StoreError> {
     let options = SqliteConnectOptions::new()
         .filename(&path)
         .read_only(true)
-        .busy_timeout(BUSY_TIMEOUT);
+        .busy_timeout(BUSY_TIMEOUT)
+        // The file may be hostile: never run functions its schema names.
+        .pragma("trusted_schema", "OFF")
+        .pragma("query_only", "ON");
     let pool = SqlitePoolOptions::new()
         .max_connections(1)
         .connect_with(options)
@@ -142,18 +148,48 @@ pub async fn verify_path(data_dir: &Path) -> Result<VerifyReport, StoreError> {
 }
 
 /// Creates `path` with mode 0600 if absent; SQLite gives `-wal` and `-shm`
-/// the same mode (NFR-1.8).
-fn create_private(path: &Path) -> Result<(), StoreError> {
-    match OpenOptions::new()
+/// the same mode (NFR-1.8). Existing files with a looser mode are tightened.
+async fn create_private(path: &Path) -> Result<(), StoreError> {
+    let created = tokio::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
-        .mode(0o600)
+        .mode(PRIVATE_MODE)
         .open(path)
-    {
+        .await;
+    match created {
         Ok(_) => Ok(()),
-        Err(e) if e.kind() == ErrorKind::AlreadyExists => Ok(()),
+        Err(e) if e.kind() == ErrorKind::AlreadyExists => {
+            let mut files = vec![path.to_path_buf()];
+            for suffix in ["-wal", "-shm"] {
+                let mut name = path.as_os_str().to_owned();
+                name.push(suffix);
+                files.push(PathBuf::from(name));
+            }
+            for file in &files {
+                tighten_mode(file).await?;
+            }
+            Ok(())
+        }
         Err(e) => Err(e.into()),
     }
+}
+
+async fn tighten_mode(path: &Path) -> Result<(), StoreError> {
+    let meta = match tokio::fs::metadata(path).await {
+        Ok(meta) => meta,
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(()),
+        Err(e) => return Err(e.into()),
+    };
+    let mode = meta.permissions().mode() & 0o777;
+    if mode & !PRIVATE_MODE != 0 {
+        tracing::warn!(
+            path = %path.display(),
+            mode = format_args!("{mode:o}"),
+            "database file mode looser than 0600, tightening"
+        );
+        tokio::fs::set_permissions(path, std::fs::Permissions::from_mode(PRIVATE_MODE)).await?;
+    }
+    Ok(())
 }
 
 async fn init_genesis(pool: &SqlitePool) -> Result<(), StoreError> {
@@ -167,16 +203,13 @@ async fn init_genesis(pool: &SqlitePool) -> Result<(), StoreError> {
     Ok(())
 }
 
-/// Genesis value, `None` if the metadata is missing or not version 1.
+/// Genesis value, `None` if the metadata row is missing or not version 1.
 async fn read_genesis(conn: &mut SqliteConnection) -> Result<Option<ChainHash>, StoreError> {
-    let row = sqlx::query("SELECT format_version, genesis FROM chain_meta WHERE id = 1")
+    let Some(row) = sqlx::query("SELECT format_version, genesis FROM chain_meta WHERE id = 1")
         .fetch_optional(&mut *conn)
-        .await;
-    let row = match row {
-        Ok(Some(row)) => row,
-        // A missing table is broken metadata, which `verify` must report.
-        Ok(None) | Err(sqlx::Error::Database(_)) => return Ok(None),
-        Err(e) => return Err(e.into()),
+        .await?
+    else {
+        return Ok(None);
     };
     let version: i64 = row.try_get(0)?;
     let genesis: Vec<u8> = row.try_get(1)?;
@@ -211,20 +244,49 @@ async fn verify_chain(conn: &mut SqliteConnection) -> Result<VerifyReport, Store
     report
 }
 
+/// True if `sqlite_schema` holds exactly the v1 objects: no views, triggers
+/// or altered tables that could change what the chain queries return.
+async fn schema_is_v1(conn: &mut SqliteConnection) -> Result<bool, StoreError> {
+    let rows = sqlx::query("SELECT type, name, tbl_name, sql FROM sqlite_schema ORDER BY name")
+        .fetch_all(&mut *conn)
+        .await?;
+    let expected = expected_objects();
+    if rows.len() != expected.len() {
+        return Ok(false);
+    }
+    for (row, object) in rows.iter().zip(&expected) {
+        let kind: String = row.try_get(0)?;
+        let name: String = row.try_get(1)?;
+        let table: String = row.try_get(2)?;
+        let sql: Option<String> = row.try_get(3)?;
+        if !object.matches(&kind, &name, &table, sql.as_deref()) {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
 async fn walk(conn: &mut SqliteConnection) -> Result<VerifyReport, StoreError> {
-    let Some(genesis) = read_genesis(conn).await? else {
-        return Ok(VerifyReport::Broken {
-            seq: 0,
-            reason: BreakReason::Meta,
-        });
+    let meta_broken = VerifyReport::Broken {
+        seq: 0,
+        reason: BreakReason::Meta,
     };
+    if !schema_is_v1(conn).await? {
+        return Ok(meta_broken);
+    }
+    let Some(genesis) = read_genesis(conn).await? else {
+        return Ok(meta_broken);
+    };
+    let cap = i64::try_from(MAX_CANONICAL_LEN).unwrap_or(i64::MAX);
     let mut verifier = ChainVerifier::new(genesis, 1);
     let mut after = i64::MIN;
     loop {
         let rows = sqlx::query(
-            "SELECT seq, event_id, time_ms, severity, class_uid, body, prev_hash, hash
+            "SELECT seq, event_id, time_ms, severity, class_uid,
+                    CASE WHEN length(body) <= ? THEN body END, prev_hash, hash
              FROM events WHERE seq > ? ORDER BY seq LIMIT ?",
         )
+        .bind(cap)
         .bind(after)
         .bind(VERIFY_PAGE)
         .fetch_all(&mut *conn)
@@ -259,11 +321,16 @@ fn check_row(verifier: &mut ChainVerifier, row: &SqliteRow) -> Result<(), BreakR
             .map_err(|_| BreakReason::IndexMismatch(name))
     };
     let seq = u64::try_from(get_i64(0, "seq")?).map_err(|_| BreakReason::IndexMismatch("seq"))?;
+    // NOT NULL holds on body, so NULL here means the query left out an oversized body.
+    let body = row
+        .try_get::<Option<Vec<u8>>, _>(5)
+        .map_err(|_| BreakReason::IndexMismatch("body"))?
+        .ok_or(BreakReason::Undecodable(DecodeError::TooLong))?;
     let event = verifier.check(
         seq,
         &get_blob(6, "prev_hash")?,
         &get_blob(7, "hash")?,
-        &get_blob(5, "body")?,
+        &body,
     )?;
     if get_blob(1, "event_id")? != event.id.as_uuid().as_bytes() {
         return Err(BreakReason::IndexMismatch("event_id"));

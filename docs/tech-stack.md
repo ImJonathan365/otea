@@ -22,7 +22,7 @@ Same list as `architecture.md` (section 3) and the commit scopes in
 |-------|-------|---------|----------------------------|
 | `otea-core` | 1 | Apache-2.0 | `serde`, `toml`, `time`, `uuid`, `ipnet`, `blake3`, `thiserror` |
 | `otea-platform` | 1 | Apache-2.0 | `rustix` |
-| `otea-store` | 1 | Apache-2.0 | `sqlx`, `tokio`, `getrandom` |
+| `otea-store` | 1 | Apache-2.0 | `sqlx`, `tokio`, `getrandom`, `tracing` |
 | `otea-ebpf-monitor` | 1 | Apache-2.0 | `aya` |
 | `otea-ebpf-programs` | 1 | Apache-2.0 | `aya-ebpf` (nightly, kernel target) |
 | `otea-rules` | 1 | Apache-2.0 | YAML library (open decision), `regex` |

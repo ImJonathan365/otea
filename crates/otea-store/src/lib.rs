@@ -4,6 +4,8 @@
 
 mod events;
 mod schema;
+#[cfg(feature = "test-support")]
+pub mod test_support;
 
 pub use events::{EVENTS_DB, SqliteEventStore, verify_path};
 
@@ -22,6 +24,9 @@ pub enum StoreError {
     /// The genesis value could not be generated.
     #[error("random genesis: {0}")]
     Random(getrandom::Error),
+    /// The event cannot be stored: its canonical encoding does not decode.
+    #[error("event rejected: {0}")]
+    InvalidEvent(otea_core::canonical::DecodeError),
     /// Stored chain state is invalid; `verify` reports where.
     #[error("stored chain state is invalid: {0}")]
     Corrupt(&'static str),

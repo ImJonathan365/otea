@@ -17,7 +17,7 @@ otea-store = { path = "../../crates/otea-store" }
 tokio = { workspace = true, features = ["rt"] }
 
 [dev-dependencies]
-sqlx.workspace = true
+otea-store = { path = "../../crates/otea-store", features = ["test-support"] }
 time.workspace = true
 tokio = { workspace = true, features = ["macros", "rt"] }
 uuid.workspace = true

@@ -4,6 +4,7 @@
 
 use std::fs::File;
 use std::io::Read;
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -70,8 +71,21 @@ fn verify(config_path: &Path) -> anyhow::Result<ExitCode> {
 }
 
 /// Reads at most one byte past the limit so `Config::parse` rejects large files cheaply.
+/// A config others can write is refused (NFR-1.8).
 fn read_config(path: &Path) -> anyhow::Result<String> {
     let file = File::open(path).with_context(|| format!("cannot open {}", path.display()))?;
+    let mode = file
+        .metadata()
+        .with_context(|| format!("cannot stat {}", path.display()))?
+        .permissions()
+        .mode();
+    if mode & 0o022 != 0 {
+        bail!(
+            "{} is writable by group or others (mode {:o}); run chmod go-w",
+            path.display(),
+            mode & 0o777
+        );
+    }
     let limit = u64::try_from(MAX_CONFIG_LEN)
         .unwrap_or(u64::MAX)
         .saturating_add(1);

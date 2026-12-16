@@ -1,13 +1,15 @@
 //! Integration tests of `otea.db` (FR-1.17, FR-1.18, AC-1.13).
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
+use std::borrow::Cow;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
+use otea_core::canonical::DecodeError;
 use otea_core::{
     BreakReason, Event, EventKind, EventStore, HostId, Severity, Source, SystemEvent, VerifyReport,
 };
-use otea_store::{EVENTS_DB, SqliteEventStore, verify_path};
+use otea_store::{EVENTS_DB, SqliteEventStore, StoreError, verify_path};
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePool};
 use time::OffsetDateTime;
 use uuid::Uuid;
@@ -177,4 +179,75 @@ async fn database_files_are_mode_0600() {
         assert_eq!(mode & 0o777, 0o600, "{name}");
     }
     store.close().await;
+}
+
+#[tokio::test]
+async fn existing_database_with_loose_mode_is_tightened() {
+    let dir = filled("loose", 1).await;
+    let db = dir.join(EVENTS_DB);
+    std::fs::set_permissions(&db, std::fs::Permissions::from_mode(0o644)).unwrap();
+    let store = SqliteEventStore::open(&dir).await.unwrap();
+    let mode = std::fs::metadata(&db).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o600);
+    store.close().await;
+}
+
+/// A producer bug must fail at append, not look like tampering at verify.
+#[tokio::test]
+async fn append_rejects_events_the_decoder_rejects() {
+    let dir = data_dir("invalid_event");
+    let store = SqliteEventStore::open(&dir).await.unwrap();
+    let mut bad = event(1);
+    bad.kind = EventKind::System(SystemEvent::ProbesActive {
+        probes: vec![Cow::Borrowed("Bad Name")],
+    });
+    assert!(matches!(
+        store.append(&bad).await,
+        Err(StoreError::InvalidEvent(_))
+    ));
+    assert_eq!(store.head().await.unwrap(), None);
+    assert_eq!(store.append(&event(2)).await.unwrap().seq, 1);
+    store.close().await;
+}
+
+#[tokio::test]
+async fn added_schema_objects_break_the_metadata() {
+    for (name, sql) in [
+        ("schema_view", "CREATE VIEW v AS SELECT seq FROM events"),
+        (
+            "schema_trigger",
+            "CREATE TRIGGER t AFTER INSERT ON events BEGIN SELECT 1; END",
+        ),
+        ("schema_index", "CREATE INDEX extra ON events (severity)"),
+        ("schema_drop", "DROP TABLE chain_meta"),
+    ] {
+        let dir = filled(name, 2).await;
+        tamper(&dir, sql).await;
+        assert_eq!(
+            verify_path(&dir).await.unwrap(),
+            VerifyReport::Broken {
+                seq: 0,
+                reason: BreakReason::Meta
+            },
+            "{name}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn oversized_body_is_reported_without_loading_it() {
+    let dir = filled("oversized", 3).await;
+    tamper(
+        &dir,
+        "PRAGMA ignore_check_constraints = ON;
+         UPDATE events SET body = zeroblob(200000) WHERE seq = 2",
+    )
+    .await;
+    assert_eq!(
+        verify_path(&dir).await.unwrap(),
+        VerifyReport::Broken {
+            seq: 2,
+            reason: BreakReason::Undecodable(DecodeError::TooLong)
+        }
+    );
 }

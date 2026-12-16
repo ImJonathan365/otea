@@ -69,6 +69,7 @@ Trust boundaries:
 | T-DAEMON-9 | Config or binary replaced | Root-owned config (0640), packaged files verifiable against signed packages, startup refuses world-writable config |
 | T-DAEMON-10 | Integrity baseline re-signed by an attacker | Baseline signed offline with an SSH key on the operator's workstation; the host holds only the allowed signers file (ADR-0014) |
 | T-DAEMON-11 | Attacker stops or blinds the agent so that silence hides the intrusion | Heartbeat to the central with an alert on silence (Phase 6); external anchor in standalone mode makes a gap visible (Phase 4, ADR-0023); stop, pause and probe detach are recorded as events |
+| T-DAEMON-12 | A hostile `otea.db` (views, triggers, altered tables, oversized rows) attacks `otea verify` or a later reader | `verify` opens the file read-only with `trusted_schema=OFF` and `query_only=ON`, accepts only the exact v1 schema and otherwise reports broken metadata, caps the stored body at 128 KiB and does not load larger rows; `otea verify` runs as user `otea`, not root; an existing database with a mode looser than 0600 is tightened with a warning on open |
 
 ### eBPF (Phase 1)
 
@@ -269,6 +270,9 @@ is not an option (ADR-0028).
 
 ## 5. Residual risks (accepted)
 
+- `otea verify` still asks SQLite to parse the schema of a file an attacker
+  may have written; a parser bug in SQLite is bounded by running verify as
+  user `otea` (T-DAEMON-12).
 - Local root can stop the daemon, detach probes, flush the table and rewrite
   the database. The chain plus an external anchor or a central makes this
   detectable, not preventable.
