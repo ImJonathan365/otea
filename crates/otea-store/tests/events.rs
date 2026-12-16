@@ -18,6 +18,7 @@ fn data_dir(name: &str) -> PathBuf {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
+    std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700)).unwrap();
     dir
 }
 
@@ -250,4 +251,55 @@ async fn oversized_body_is_reported_without_loading_it() {
             reason: BreakReason::Undecodable(DecodeError::TooLong)
         }
     );
+}
+
+/// SA-r2-1: a directory others can write could hold planted links.
+#[tokio::test]
+async fn data_dir_writable_by_others_is_refused() {
+    let dir = filled("unsafe_dir", 1).await;
+    std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o777)).unwrap();
+    assert!(matches!(
+        SqliteEventStore::open(&dir).await,
+        Err(StoreError::UnsafeDataDir { .. })
+    ));
+    assert!(matches!(
+        verify_path(&dir).await,
+        Err(StoreError::UnsafeDataDir { .. })
+    ));
+}
+
+/// SA-r2-1: the mode fix never follows a link out of `data_dir`.
+#[tokio::test]
+async fn linked_wal_keeps_the_target_mode() {
+    let dir = filled("linked_wal", 1).await;
+    let outside = data_dir("linked_wal_target").join("target");
+    std::fs::write(&outside, b"").unwrap();
+    std::fs::set_permissions(&outside, std::fs::Permissions::from_mode(0o644)).unwrap();
+    let wal = dir.join(format!("{EVENTS_DB}-wal"));
+    let _ = std::fs::remove_file(&wal);
+    std::os::unix::fs::symlink(&outside, &wal).unwrap();
+    if let Ok(store) = SqliteEventStore::open(&dir).await {
+        store.close().await;
+    }
+    let mode = std::fs::symlink_metadata(&outside)
+        .unwrap()
+        .permissions()
+        .mode();
+    assert_eq!(mode & 0o777, 0o644);
+}
+
+/// SA-r2-3: wrong-length hashes are rejected without being loaded as hashes.
+#[tokio::test]
+async fn wrong_length_hash_breaks_the_chain() {
+    let dir = filled("short_hash", 3).await;
+    tamper(
+        &dir,
+        "PRAGMA ignore_check_constraints = ON;
+         UPDATE events SET hash = zeroblob(64) WHERE seq = 2",
+    )
+    .await;
+    assert!(matches!(
+        verify_path(&dir).await.unwrap(),
+        VerifyReport::Broken { seq: 2, .. }
+    ));
 }

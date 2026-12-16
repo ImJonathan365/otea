@@ -12,6 +12,14 @@ pub use events::{EVENTS_DB, SqliteEventStore, verify_path};
 /// Error from the storage layer.
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {
+    /// `data_dir` is not a directory owned by this process and closed to others.
+    #[error("unsafe data directory {}: {reason}", path.display())]
+    UnsafeDataDir {
+        /// The configured `data_dir`.
+        path: std::path::PathBuf,
+        /// Why it was refused.
+        reason: String,
+    },
     /// The database file could not be created or opened.
     #[error("database file: {0}")]
     Io(#[from] std::io::Error),

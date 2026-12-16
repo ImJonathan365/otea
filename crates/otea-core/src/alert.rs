@@ -16,7 +16,8 @@ pub struct Alert {
     pub technique: AttackTechnique,
     /// Rule-authored summary; never contains event text.
     pub summary: String,
-    /// Events that satisfied the condition.
+    /// Events that satisfied the condition; producers keep at most
+    /// [`crate::canonical::MAX_CONTRIBUTING_EVENTS`] or the store rejects the alert.
     pub contributing_events: Vec<EventId>,
     /// Response the rule proposes.
     pub suggested_action: SuggestedAction,

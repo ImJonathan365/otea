@@ -814,6 +814,34 @@ mod tests {
         );
     }
 
+    /// SA-r2-4: an alert at every cap still fits the stored body limit.
+    #[test]
+    fn largest_valid_alert_fits_the_body_cap() {
+        use crate::provenance::{ENVELOPE_FIELD_LIMIT, ENVELOPE_KEY_LIMIT, UNTRUSTED_FIELD_LIMIT};
+        let mut alert = samples()
+            .into_iter()
+            .find_map(|e| match e.kind {
+                EventKind::Alert(a) => Some(a),
+                _ => None,
+            })
+            .unwrap();
+        // Summaries become bounded rule text in task 8; 1 KiB is above any rule's.
+        alert.summary = "s".repeat(1024);
+        alert.contributing_events =
+            vec![EventId::from_uuid(Uuid::from_u128(9)); MAX_CONTRIBUTING_EVENTS];
+        let mut e = event(EventKind::Alert(alert));
+        e.untrusted = Default::default();
+        // Bytes that escape to the longest form, so sanitizing grows them most.
+        let value = vec![0x1b_u8; UNTRUSTED_FIELD_LIMIT * 2];
+        for i in 0..ENVELOPE_FIELD_LIMIT {
+            let key = format!("{}{i:02}", "k".repeat(ENVELOPE_KEY_LIMIT - 2));
+            e.untrusted.insert(key.leak(), &value).unwrap();
+        }
+        let bytes = canonical_bytes(&e);
+        assert!(bytes.len() <= MAX_CANONICAL_LEN, "{} bytes", bytes.len());
+        assert!(decode_canonical(&bytes).is_ok());
+    }
+
     #[test]
     fn rejects_unknown_version() {
         let mut bytes = canonical_bytes(&samples()[0]);

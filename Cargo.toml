@@ -15,6 +15,7 @@ clap = { version = "4.6", default-features = false, features = ["derive", "error
 getrandom = { version = "0.4", default-features = false, features = ["std"] }
 ipnet = { version = "2.12", default-features = false, features = ["std"] }
 proptest = "1"
+rustix = { version = "1.1", default-features = false, features = ["process", "std"] }
 sqlx = { version = "0.9.1", default-features = false, features = ["migrate", "runtime-tokio", "sqlite-bundled"] }
 thiserror = "2.0"
 time = { version = "0.3", default-features = false, features = ["std"] }

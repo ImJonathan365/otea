@@ -854,6 +854,7 @@ name = "otea-platform"
 version = "0.0.0"
 dependencies = [
  "otea-core",
+ "rustix",
 ]
 
 [[package]]
@@ -862,6 +863,7 @@ version = "0.0.0"
 dependencies = [
  "getrandom",
  "otea-core",
+ "otea-platform",
  "sqlx",
  "thiserror",
  "time",

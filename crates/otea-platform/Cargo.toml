@@ -10,6 +10,7 @@ publish = false
 
 [dependencies]
 otea-core = { path = "../otea-core" }
+rustix.workspace = true
 
 [lints]
 workspace = true

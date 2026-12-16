@@ -43,14 +43,14 @@ pull request. Status: `todo`, `in progress`, `done`.
 | 6 | `ebpf`: process execution probe (tracepoint) and decoder, fuzz target | FR-1.2, NFR-1.4 | todo |
 | 7 | `ebpf`: privilege change (fentry, kprobe fallback) and outbound connection (tracepoint) probes and decoders, fuzz targets | FR-1.3, FR-1.4, NFR-1.4 | todo |
 | 8 | `rules`: versioned rule format (`version: 1`, `sequence` reserved), YAML loading and validation, `rules check`, fuzz target; `Alert::summary` becomes a newtype built only from rule static text, forbidden characters rejected at load (author decision 2026-12-10) | FR-1.7, FR-1.8, FR-1.24, NFR-1.8 | todo |
-| 9 | `rules`: evaluation engine with single-event matches and sliding-window thresholds, bounded state, `rules test` | FR-1.7, FR-1.8, NFR-1.5 | todo |
+| 9 | `rules`: evaluation engine with single-event matches and sliding-window thresholds, bounded state, `rules test`; cap `Alert::contributing_events` at construction (`MAX_CONTRIBUTING_EVENTS`; a dropped count changes the event schema: tier 3) | FR-1.7, FR-1.8, NFR-1.5 | todo |
 | 10 | `rules/`: bundled rules with ATT&CK mapping and test cases; CI job | FR-1.9 to FR-1.11, NFR-1.15 | todo |
 | 11 | `store`: activity log table in `activity.db`, writing, aggregation, retention, size cap, `ActivityEvicted` | FR-1.25 to FR-1.27, NFR-1.5, NFR-1.8 | todo |
 | 12 | `store`: block sealing, `ActivityBlockSealed` in the chain, `verify` over retained blocks | FR-1.28, FR-1.18 | todo |
 | 13 | Context copy from activity into alert events | FR-1.29 | todo |
 | 14 | `responder`: policy, allowlist with implicit entries, modes, limits, fake backend | FR-1.14 to FR-1.16 | todo |
 | 15 | `responder`: nftables backend with `input` and `output` chains and shared sets (ADR-0026), reconcile, teardown | FR-1.13, FR-1.19, NFR-1.1, NFR-1.2 | todo |
-| 16 | `otea` binary: pipeline wiring, terminal alerts, signals, `on_stop` | FR-1.12, FR-1.21, FR-1.23 | todo |
+| 16 | `otea` binary: pipeline wiring, terminal alerts, signals, `on_stop`; count `append` failures (`InvalidEvent`); a new system event type for them is tier 3 | FR-1.12, FR-1.21, FR-1.23 | todo |
 | 17 | CLI subcommands, including `teardown --purge` (purge deletes only what Otea created: known names or marker, owned by Otea, never a mount point) | FR-1.20 | todo |
 | 18 | Laptop acceptance run, measurements, phase close | AC-1.1 to AC-1.37 | todo |
 

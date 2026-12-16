@@ -5,3 +5,8 @@
 mod debian;
 
 pub use debian::Debian;
+
+/// Effective user id of this process, the owner `data_dir` must have.
+pub fn effective_uid() -> u32 {
+    rustix::process::geteuid().as_raw()
+}

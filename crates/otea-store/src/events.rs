@@ -1,7 +1,7 @@
 //! `otea.db`: security events in a BLAKE3 hash chain (ADR-0005, FR-1.17).
 
 use std::io::ErrorKind;
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -38,6 +38,7 @@ impl SqliteEventStore {
     /// Opens `otea.db` in `data_dir`, creating it with mode 0600 and a random
     /// genesis value when absent.
     pub async fn open(data_dir: &Path) -> Result<Self, StoreError> {
+        check_data_dir(data_dir).await?;
         let path = data_dir.join(EVENTS_DB);
         create_private(&path).await?;
         let options = SqliteConnectOptions::new()
@@ -122,6 +123,7 @@ impl EventStore for SqliteEventStore {
 
 /// Verifies `otea.db` in `data_dir` read-only, without a running writer.
 pub async fn verify_path(data_dir: &Path) -> Result<VerifyReport, StoreError> {
+    check_data_dir(data_dir).await?;
     let path: PathBuf = data_dir.join(EVENTS_DB);
     if !tokio::fs::try_exists(&path).await? {
         return Err(StoreError::Io(std::io::Error::new(
@@ -174,26 +176,60 @@ async fn create_private(path: &Path) -> Result<(), StoreError> {
     }
 }
 
+/// Refuses a `data_dir` another user owns or others can write: they could
+/// plant links or files the store would then trust (T-DAEMON-8, T-DAEMON-9).
+async fn check_data_dir(data_dir: &Path) -> Result<(), StoreError> {
+    let meta = tokio::fs::metadata(data_dir).await?;
+    let mode = meta.permissions().mode() & 0o7777;
+    let reason = if !meta.is_dir() {
+        Some("not a directory".to_owned())
+    } else if meta.uid() != otea_platform::effective_uid() {
+        Some(format!("owned by uid {}, not by this process", meta.uid()))
+    } else if mode & 0o022 != 0 {
+        Some(format!("writable by group or others (mode {mode:o})"))
+    } else {
+        None
+    };
+    match reason {
+        Some(reason) => Err(StoreError::UnsafeDataDir {
+            path: data_dir.to_path_buf(),
+            reason,
+        }),
+        None => Ok(()),
+    }
+}
+
+/// Tightens a regular file to 0600 through its descriptor, so a link swapped
+/// in after the check never redirects the chmod outside `data_dir`.
 async fn tighten_mode(path: &Path) -> Result<(), StoreError> {
-    let meta = match tokio::fs::symlink_metadata(path).await {
+    let before = match tokio::fs::symlink_metadata(path).await {
         Ok(meta) => meta,
         Err(e) if e.kind() == ErrorKind::NotFound => return Ok(()),
         Err(e) => return Err(e.into()),
     };
-    // chmod follows links; never change the mode of a file outside data_dir.
-    if meta.file_type().is_symlink() {
-        tracing::warn!(path = %path.display(), "database file is a symlink, mode left unchanged");
+    if !before.file_type().is_file() {
+        tracing::warn!(path = %path.display(), "database file is not a regular file, mode left unchanged");
         return Ok(());
     }
-    let mode = meta.permissions().mode() & 0o777;
-    if mode & !PRIVATE_MODE != 0 {
-        tracing::warn!(
-            path = %path.display(),
-            mode = format_args!("{mode:o}"),
-            "database file mode looser than 0600, tightening"
-        );
-        tokio::fs::set_permissions(path, std::fs::Permissions::from_mode(PRIVATE_MODE)).await?;
+    if before.permissions().mode() & 0o777 & !PRIVATE_MODE == 0 {
+        return Ok(());
     }
+    let file = tokio::fs::File::open(path).await?;
+    let opened = file.metadata().await?;
+    // open follows links: a different inode means the path changed since lstat.
+    if opened.dev() != before.dev() || opened.ino() != before.ino() {
+        return Err(StoreError::Io(std::io::Error::other(format!(
+            "{} changed while its mode was checked",
+            path.display()
+        ))));
+    }
+    tracing::warn!(
+        path = %path.display(),
+        mode = format_args!("{:o}", opened.permissions().mode() & 0o777),
+        "database file mode looser than 0600, tightening"
+    );
+    file.set_permissions(std::fs::Permissions::from_mode(PRIVATE_MODE))
+        .await?;
     Ok(())
 }
 
@@ -252,10 +288,14 @@ async fn verify_chain(conn: &mut SqliteConnection) -> Result<VerifyReport, Store
 /// True if `sqlite_schema` holds exactly the v1 objects: no views, triggers
 /// or altered tables that could change what the chain queries return.
 async fn schema_is_v1(conn: &mut SqliteConnection) -> Result<bool, StoreError> {
-    let rows = sqlx::query("SELECT type, name, tbl_name, sql FROM sqlite_schema ORDER BY name")
-        .fetch_all(&mut *conn)
-        .await?;
     let expected = expected_objects();
+    // One extra row is enough to tell "too many objects".
+    let limit = i64::try_from(expected.len().saturating_add(1)).unwrap_or(i64::MAX);
+    let rows =
+        sqlx::query("SELECT type, name, tbl_name, sql FROM sqlite_schema ORDER BY name LIMIT ?")
+            .bind(limit)
+            .fetch_all(&mut *conn)
+            .await?;
     if rows.len() != expected.len() {
         return Ok(false);
     }
@@ -283,15 +323,23 @@ async fn walk(conn: &mut SqliteConnection) -> Result<VerifyReport, StoreError> {
         return Ok(meta_broken);
     };
     let cap = i64::try_from(MAX_CANONICAL_LEN).unwrap_or(i64::MAX);
+    let hash_len = i64::try_from(HASH_LEN).unwrap_or(i64::MAX);
     let mut verifier = ChainVerifier::new(genesis, 1);
     let mut after = i64::MIN;
     loop {
+        // Guards keep a hostile file from making verify load large or mistyped values.
         let rows = sqlx::query(
-            "SELECT seq, event_id, time_ms, severity, class_uid,
-                    CASE WHEN length(body) <= ? THEN body END, prev_hash, hash
+            "SELECT seq,
+                    CASE WHEN typeof(event_id) = 'blob' AND length(event_id) = 16 THEN event_id END,
+                    time_ms, severity, class_uid,
+                    CASE WHEN typeof(body) = 'blob' AND length(body) <= ? THEN body END,
+                    CASE WHEN typeof(prev_hash) = 'blob' AND length(prev_hash) = ? THEN prev_hash END,
+                    CASE WHEN typeof(hash) = 'blob' AND length(hash) = ? THEN hash END
              FROM events WHERE seq > ? ORDER BY seq LIMIT ?",
         )
         .bind(cap)
+        .bind(hash_len)
+        .bind(hash_len)
         .bind(after)
         .bind(VERIFY_PAGE)
         .fetch_all(&mut *conn)

@@ -11,6 +11,7 @@ publish = false
 [dependencies]
 getrandom.workspace = true
 otea-core = { path = "../otea-core" }
+otea-platform = { path = "../otea-platform" }
 sqlx.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["fs", "sync"] }
