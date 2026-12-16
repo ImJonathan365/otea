@@ -9,6 +9,7 @@ rust-version = "1.100"
 repository = "https://github.com/ImJonathan365/otea"
 
 [workspace.dependencies]
+blake3 = { version = "1.8", default-features = false, features = ["std"] }
 ipnet = { version = "2.12", default-features = false, features = ["std"] }
 proptest = "1"
 thiserror = "2.0"

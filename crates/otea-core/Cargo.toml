@@ -9,6 +9,7 @@ license = "Apache-2.0"
 publish = false
 
 [dependencies]
+blake3.workspace = true
 ipnet.workspace = true
 thiserror.workspace = true
 time.workspace = true

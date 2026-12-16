@@ -1,5 +1,6 @@
 //! The single event type (ADR-0010), aligned with OCSF (ADR-0018).
 
+use std::borrow::Cow;
 use std::net::SocketAddr;
 
 use time::OffsetDateTime;
@@ -156,8 +157,8 @@ impl EventKind {
 pub enum SystemEvent {
     /// Probes attached at startup (FR-1.5).
     ProbesActive {
-        /// Names of the active probes.
-        probes: Vec<&'static str>,
+        /// Names of the active probes, `[a-z0-9_.]`, 1 to 32 bytes each.
+        probes: Vec<Cow<'static, str>>,
     },
     /// A closed activity block and its hash (FR-1.28).
     ActivityBlockSealed {
@@ -247,7 +248,7 @@ mod tests {
             }
         );
         let system = EventKind::System(SystemEvent::ProbesActive {
-            probes: vec!["exec"],
+            probes: vec![Cow::Borrowed("exec")],
         });
         assert_eq!(system.ocsf().class_uid, 0);
         assert!(system.process().is_none());
