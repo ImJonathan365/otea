@@ -1,0 +1,283 @@
+//! `otea.db`: security events in a BLAKE3 hash chain (ADR-0005, FR-1.17).
+
+use std::fs::OpenOptions;
+use std::io::ErrorKind;
+use std::os::unix::fs::OpenOptionsExt;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use otea_core::chain::{ChainHash, ChainVerifier, HASH_LEN, link};
+use otea_core::{Appended, BreakReason, Event, EventStore, IndexColumns, VerifyReport};
+use sqlx::sqlite::{
+    SqliteConnectOptions, SqliteJournalMode, SqlitePool, SqlitePoolOptions, SqliteRow,
+    SqliteSynchronous,
+};
+use sqlx::{Row, SqliteConnection};
+use tokio::sync::Mutex;
+
+use crate::StoreError;
+use crate::schema::{CHAIN_FORMAT_VERSION, migrator};
+
+/// File name of the security event database inside `data_dir`.
+pub const EVENTS_DB: &str = "otea.db";
+
+const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
+const VERIFY_PAGE: i64 = 512;
+
+/// SQLite implementation of [`EventStore`]; the single writer of `otea.db`.
+#[derive(Debug)]
+pub struct SqliteEventStore {
+    pool: SqlitePool,
+    genesis: ChainHash,
+    // Serializes appends and caches the head so `seq` never skips or repeats.
+    head: Mutex<Option<Appended>>,
+}
+
+impl SqliteEventStore {
+    /// Opens `otea.db` in `data_dir`, creating it with mode 0600 and a random
+    /// genesis value when absent.
+    pub async fn open(data_dir: &Path) -> Result<Self, StoreError> {
+        let path = data_dir.join(EVENTS_DB);
+        create_private(&path)?;
+        let options = SqliteConnectOptions::new()
+            .filename(&path)
+            .create_if_missing(false)
+            .journal_mode(SqliteJournalMode::Wal)
+            .synchronous(SqliteSynchronous::Full)
+            .foreign_keys(true)
+            .busy_timeout(BUSY_TIMEOUT);
+        let pool = SqlitePoolOptions::new()
+            .max_connections(2)
+            .connect_with(options)
+            .await?;
+        migrator().run(&pool).await?;
+        init_genesis(&pool).await?;
+        let mut conn = pool.acquire().await?;
+        let genesis = read_genesis(&mut conn)
+            .await?
+            .ok_or(StoreError::Corrupt("chain metadata"))?;
+        let head = read_head(&mut conn).await?;
+        drop(conn);
+        Ok(Self {
+            pool,
+            genesis,
+            head: Mutex::new(head),
+        })
+    }
+
+    /// Closes the pool, flushing the WAL.
+    pub async fn close(self) {
+        self.pool.close().await;
+    }
+}
+
+impl EventStore for SqliteEventStore {
+    type Error = StoreError;
+
+    async fn append(&self, event: &Event) -> Result<Appended, StoreError> {
+        let mut head = self.head.lock().await;
+        let (prev, seq) = match *head {
+            Some(h) => (
+                h.hash,
+                h.seq
+                    .checked_add(1)
+                    .ok_or(StoreError::Corrupt("seq overflow"))?,
+            ),
+            None => (self.genesis, 1),
+        };
+        let seq_db = i64::try_from(seq).map_err(|_| StoreError::Corrupt("seq overflow"))?;
+        let (body, hash) = link(&prev, event);
+        let idx = IndexColumns::of(event);
+        sqlx::query(
+            "INSERT INTO events (seq, event_id, time_ms, severity, class_uid, body, prev_hash, hash)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        )
+        .bind(seq_db)
+        .bind(event.id.as_uuid().as_bytes().as_slice())
+        .bind(idx.time_ms)
+        .bind(i64::from(idx.severity))
+        .bind(i64::from(idx.class_uid))
+        .bind(body)
+        .bind(prev.as_slice())
+        .bind(hash.as_slice())
+        .execute(&self.pool)
+        .await?;
+        let appended = Appended { seq, hash };
+        *head = Some(appended);
+        Ok(appended)
+    }
+
+    async fn head(&self) -> Result<Option<Appended>, StoreError> {
+        Ok(*self.head.lock().await)
+    }
+
+    async fn verify(&self) -> Result<VerifyReport, StoreError> {
+        let mut conn = self.pool.acquire().await?;
+        verify_chain(&mut conn).await
+    }
+}
+
+/// Verifies `otea.db` in `data_dir` read-only, without a running writer.
+pub async fn verify_path(data_dir: &Path) -> Result<VerifyReport, StoreError> {
+    let path: PathBuf = data_dir.join(EVENTS_DB);
+    if !path.try_exists()? {
+        return Err(StoreError::Io(std::io::Error::new(
+            ErrorKind::NotFound,
+            format!("{} not found", path.display()),
+        )));
+    }
+    let options = SqliteConnectOptions::new()
+        .filename(&path)
+        .read_only(true)
+        .busy_timeout(BUSY_TIMEOUT);
+    let pool = SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect_with(options)
+        .await?;
+    let mut conn = pool.acquire().await?;
+    let report = verify_chain(&mut conn).await;
+    drop(conn);
+    pool.close().await;
+    report
+}
+
+/// Creates `path` with mode 0600 if absent; SQLite gives `-wal` and `-shm`
+/// the same mode (NFR-1.8).
+fn create_private(path: &Path) -> Result<(), StoreError> {
+    match OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(path)
+    {
+        Ok(_) => Ok(()),
+        Err(e) if e.kind() == ErrorKind::AlreadyExists => Ok(()),
+        Err(e) => Err(e.into()),
+    }
+}
+
+async fn init_genesis(pool: &SqlitePool) -> Result<(), StoreError> {
+    let mut genesis = [0u8; HASH_LEN];
+    getrandom::fill(&mut genesis).map_err(StoreError::Random)?;
+    sqlx::query("INSERT OR IGNORE INTO chain_meta (id, format_version, genesis) VALUES (1, ?, ?)")
+        .bind(CHAIN_FORMAT_VERSION)
+        .bind(genesis.as_slice())
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+/// Genesis value, `None` if the metadata is missing or not version 1.
+async fn read_genesis(conn: &mut SqliteConnection) -> Result<Option<ChainHash>, StoreError> {
+    let row = sqlx::query("SELECT format_version, genesis FROM chain_meta WHERE id = 1")
+        .fetch_optional(&mut *conn)
+        .await;
+    let row = match row {
+        Ok(Some(row)) => row,
+        // A missing table is broken metadata, which `verify` must report.
+        Ok(None) | Err(sqlx::Error::Database(_)) => return Ok(None),
+        Err(e) => return Err(e.into()),
+    };
+    let version: i64 = row.try_get(0)?;
+    let genesis: Vec<u8> = row.try_get(1)?;
+    if version != CHAIN_FORMAT_VERSION {
+        return Ok(None);
+    }
+    Ok(ChainHash::try_from(genesis.as_slice()).ok())
+}
+
+async fn read_head(conn: &mut SqliteConnection) -> Result<Option<Appended>, StoreError> {
+    let Some(row) = sqlx::query("SELECT seq, hash FROM events ORDER BY seq DESC LIMIT 1")
+        .fetch_optional(&mut *conn)
+        .await?
+    else {
+        return Ok(None);
+    };
+    let seq: i64 = row.try_get(0)?;
+    let hash: Vec<u8> = row.try_get(1)?;
+    Ok(Some(Appended {
+        seq: u64::try_from(seq).map_err(|_| StoreError::Corrupt("head seq"))?,
+        hash: ChainHash::try_from(hash.as_slice()).map_err(|_| StoreError::Corrupt("head hash"))?,
+    }))
+}
+
+/// Walks the chain in pages inside one read transaction, so the snapshot is
+/// consistent and memory stays bounded.
+async fn verify_chain(conn: &mut SqliteConnection) -> Result<VerifyReport, StoreError> {
+    sqlx::query("BEGIN").execute(&mut *conn).await?;
+    let report = walk(conn).await;
+    // Ending a read-only transaction cannot lose data; a failure here is moot.
+    let _ = sqlx::query("ROLLBACK").execute(&mut *conn).await;
+    report
+}
+
+async fn walk(conn: &mut SqliteConnection) -> Result<VerifyReport, StoreError> {
+    let Some(genesis) = read_genesis(conn).await? else {
+        return Ok(VerifyReport::Broken {
+            seq: 0,
+            reason: BreakReason::Meta,
+        });
+    };
+    let mut verifier = ChainVerifier::new(genesis, 1);
+    let mut after = i64::MIN;
+    loop {
+        let rows = sqlx::query(
+            "SELECT seq, event_id, time_ms, severity, class_uid, body, prev_hash, hash
+             FROM events WHERE seq > ? ORDER BY seq LIMIT ?",
+        )
+        .bind(after)
+        .bind(VERIFY_PAGE)
+        .fetch_all(&mut *conn)
+        .await?;
+        let Some(last) = rows.last() else {
+            return Ok(VerifyReport::Intact {
+                events: verifier.checked(),
+            });
+        };
+        after = last.try_get(0)?;
+        for row in &rows {
+            let seq: i64 = row.try_get(0)?;
+            if let Err(reason) = check_row(&mut verifier, row) {
+                return Ok(VerifyReport::Broken {
+                    seq: u64::try_from(seq).unwrap_or(0),
+                    reason,
+                });
+            }
+        }
+    }
+}
+
+fn check_row(verifier: &mut ChainVerifier, row: &SqliteRow) -> Result<(), BreakReason> {
+    // STRICT tables guarantee the column types; a failed read means a
+    // tampered schema, reported as a mismatch of that column.
+    let get_i64 = |i: usize, name| {
+        row.try_get::<i64, _>(i)
+            .map_err(|_| BreakReason::IndexMismatch(name))
+    };
+    let get_blob = |i: usize, name| {
+        row.try_get::<Vec<u8>, _>(i)
+            .map_err(|_| BreakReason::IndexMismatch(name))
+    };
+    let seq = u64::try_from(get_i64(0, "seq")?).map_err(|_| BreakReason::IndexMismatch("seq"))?;
+    let event = verifier.check(
+        seq,
+        &get_blob(6, "prev_hash")?,
+        &get_blob(7, "hash")?,
+        &get_blob(5, "body")?,
+    )?;
+    if get_blob(1, "event_id")? != event.id.as_uuid().as_bytes() {
+        return Err(BreakReason::IndexMismatch("event_id"));
+    }
+    let expected = IndexColumns::of(&event);
+    let stored = IndexColumns {
+        time_ms: get_i64(2, "time_ms")?,
+        severity: u8::try_from(get_i64(3, "severity")?)
+            .map_err(|_| BreakReason::IndexMismatch("severity"))?,
+        class_uid: u32::try_from(get_i64(4, "class_uid")?)
+            .map_err(|_| BreakReason::IndexMismatch("class_uid"))?,
+    };
+    match stored.mismatch(&expected) {
+        Some(column) => Err(BreakReason::IndexMismatch(column)),
+        None => Ok(()),
+    }
+}

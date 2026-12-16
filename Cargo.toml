@@ -10,10 +10,13 @@ repository = "https://github.com/ImJonathan365/otea"
 
 [workspace.dependencies]
 blake3 = { version = "1.8", default-features = false, features = ["std"] }
+getrandom = { version = "0.4", default-features = false, features = ["std"] }
 ipnet = { version = "2.12", default-features = false, features = ["std"] }
 proptest = "1"
+sqlx = { version = "0.9.1", default-features = false, features = ["migrate", "runtime-tokio", "sqlite-bundled"] }
 thiserror = "2.0"
 time = { version = "0.3", default-features = false, features = ["std"] }
+tokio = { version = "1.54", default-features = false }
 toml = { version = "1.2", default-features = false, features = ["parse", "serde", "std"] }
 uuid = { version = "1.28", default-features = false, features = ["std", "v7"] }
 

@@ -22,7 +22,7 @@ Same list as `architecture.md` (section 3) and the commit scopes in
 |-------|-------|---------|----------------------------|
 | `otea-core` | 1 | Apache-2.0 | `serde`, `toml`, `time`, `uuid`, `ipnet`, `blake3`, `thiserror` |
 | `otea-platform` | 1 | Apache-2.0 | `rustix` |
-| `otea-store` | 1 | Apache-2.0 | `sqlx` |
+| `otea-store` | 1 | Apache-2.0 | `sqlx`, `tokio`, `getrandom` |
 | `otea-ebpf-monitor` | 1 | Apache-2.0 | `aya` |
 | `otea-ebpf-programs` | 1 | Apache-2.0 | `aya-ebpf` (nightly, kernel target) |
 | `otea-rules` | 1 | Apache-2.0 | YAML library (open decision), `regex` |
@@ -69,7 +69,7 @@ verified to the standard this file requires (see "Open decisions").
 
 | Crate | Used for | Why |
 |-------|----------|-----|
-| `sqlx` (sqlite, postgres) | `EventStore` implementations | One async API for both backends, compile-time checked queries, migrations |
+| `sqlx` (sqlite, postgres) | `EventStore` implementations | One async API for both backends, parameterized queries with static SQL text, embedded migrations. Features: `runtime-tokio`, `sqlite-bundled`, `migrate`; no `macros` (queries are checked by tests, not at compile time, so CI needs no database or offline cache) and no SQLite extension loading |
 | SQLite, WAL mode | Agent storage, two files (ADR-0027): `otea.db` for security events and `activity.db` for the activity log, both through the same `sqlx` in `otea-store` | No port, no server, protected by file permissions, works offline; no new dependency for the second tier |
 | PostgreSQL | Central storage | Concurrency, Row-Level Security for multi-tenancy |
 
@@ -78,6 +78,7 @@ verified to the standard this file requires (see "Open decisions").
 | Crate | Used for | Why |
 |-------|----------|-----|
 | `blake3` | Event hash chain, file integrity hashes | Fast, modern, simple API |
+| `getrandom` | Random genesis value of the event chain (ADR-0005) | Direct OS randomness, no userspace RNG to seed; already in the graph through `uuid` |
 | `ed25519-dalek` | Signatures: remote actions, checkpoints | Small keys, deterministic signatures, widely reviewed |
 | `rustls` | TLS for uplink, HTTPS, notifications and the external anchor | Memory-safe TLS, no OpenSSL dependency |
 | `rcgen` | Certificate signing requests during enrollment | Pure Rust, pairs with rustls |
@@ -156,7 +157,7 @@ Svelte confirmed by the author (see ADR-0011).
 | Shelling out through `sh -c` | Injection risk; subprocesses always get an argument vector and stdin data |
 | `iptables` | Legacy; nftables sets with timeouts fit the use case natively |
 | libsystemd FFI bindings for the journal | Adds `unsafe` and a C dependency for little gain |
-| An ORM | Hides queries; `sqlx` keeps SQL explicit and checked |
+| An ORM | Hides queries; `sqlx` keeps SQL explicit and parameterized |
 | OpenSSL | Large C attack surface; rustls covers the needs |
 | Electron or server-side rendering for the dashboard | Not embeddable in a single static binary |
 | `serde_yaml`, `serde_yml` | Deprecated and unmaintained |

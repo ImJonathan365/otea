@@ -9,7 +9,16 @@ license = "Apache-2.0"
 publish = false
 
 [dependencies]
+getrandom.workspace = true
 otea-core = { path = "../otea-core" }
+sqlx.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["sync"] }
+
+[dev-dependencies]
+time.workspace = true
+tokio = { workspace = true, features = ["macros", "rt"] }
+uuid.workspace = true
 
 [lints]
 workspace = true
