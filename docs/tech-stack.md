@@ -45,7 +45,7 @@ dashboard is AGPL-3.0.
 | `tokio` | Async runtime | De facto standard; required by axum, tonic, sqlx |
 | `serde` | Serialization | Standard; derives keep DTOs declarative |
 | `toml` | Configuration | Human-editable, typed, no surprising syntax |
-| `clap` (derive) | CLI parsing | Typed arguments, generated help and completions |
+| `clap` (derive) | CLI parsing | Typed arguments, generated help and completions. Default features off; `std`, `derive`, `help`, `usage`, `error-context` only |
 | `thiserror` | Error types in libraries | Explicit, typed errors per crate |
 | `anyhow` | Error context in binaries only | Readable top-level error reports |
 | `tracing` + `tracing-subscriber` | Structured logs of Otea itself | Spans, levels, journald-friendly output |

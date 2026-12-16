@@ -16,7 +16,7 @@ code; `deny.toml` enforces the license of every dependency in CI.
 | `otead` | `bins/otead` | Apache-2.0 | Planned |
 | `otea-server` | `bins/otea-server` | AGPL-3.0-only | Planned (Phase 6) |
 | `otea-core` | `crates/otea-core` | Apache-2.0 | Present |
-| `otea-platform` | `crates/otea-platform` | Apache-2.0 | Planned |
+| `otea-platform` | `crates/otea-platform` | Apache-2.0 | Present |
 | `otea-store` | `crates/otea-store` | Apache-2.0 | Present |
 | `otea-ebpf-monitor` | `crates/otea-ebpf-monitor` | Apache-2.0 | Planned |
 | `otea-ebpf-programs` | `crates/otea-ebpf-programs` | Apache-2.0 | Planned |
