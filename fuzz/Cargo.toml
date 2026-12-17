@@ -29,3 +29,10 @@ path = "fuzz_targets/core_config.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "core_canonical"
+path = "fuzz_targets/core_canonical.rs"
+test = false
+doc = false
+bench = false

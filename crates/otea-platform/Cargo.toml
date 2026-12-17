@@ -1,0 +1,16 @@
+[package]
+name = "otea-platform"
+description = "Otea platform layer: system paths and distribution-specific behavior"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+otea-core = { path = "../otea-core" }
+rustix.workspace = true
+
+[lints]
+workspace = true

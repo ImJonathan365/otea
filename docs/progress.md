@@ -10,8 +10,8 @@ end of every task. Keep entries factual and short. Newest log entry first.
 | Current phase | 1 - Standalone behavior core |
 | Phase status | In progress |
 | Last released tag | none |
-| Active branch | none (feat/core-types in review) |
-| Next step | Task 3 (`core` + `store`: EventStore, SQLite, hash chain) |
+| Active branch | feat/event-store |
+| Next step | Task 3b (`store`: retention, size cap, vacuum, checkpoints) after the task 3 PR merges |
 | Blockers | Pending decisions needed before their Phase 1 task (see below) |
 
 ## Phase status
@@ -36,21 +36,21 @@ pull request. Status: `todo`, `in progress`, `done`.
 |---|------|--------|--------|
 | 1 | Workspace skeleton, toolchain pin, CI, `deny.toml` with license policy, `SECURITY.md`, license files | NFR-1.10, NFR-1.16 | done |
 | 2 | `core`: Event aligned with OCSF, field provenance and untrusted envelope, Alert, Action, ActivityRecord, Severity, config types and validation | FR-1.1, FR-1.6, FR-1.30 | done |
-| 3 | `core` + `store`: EventStore trait, SQLite implementation, hash chain, `verify` | FR-1.17, FR-1.18 | todo |
+| 3 | `core` + `store`: EventStore trait, SQLite implementation, hash chain, `verify` (FR-1.18 partial: activity blocks in task 12) | FR-1.17, FR-1.18 | done |
 | 3b | `store`: retention, size cap, incremental vacuum, checkpoints | FR-1.22, NFR-1.13 | todo |
-| 4 | `platform`: trait, Debian implementation (service accounts), RHEL stub | NFR-1.11 | todo |
+| 4 | `platform`: trait, Debian implementation (service accounts), RHEL stub; extends the minimal crate from task 3 (Debian `PlatformDefaults` only) | NFR-1.11 | todo |
 | 5 | `ebpf`: build pipeline for `ebpf-programs`, loading, capability probing; attach the three probes of ADR-0028 and run the lockdown check with Secure Boot enabled and disabled, result recorded here | FR-1.5, NFR-1.3, NFR-1.14 | todo |
 | 6 | `ebpf`: process execution probe (tracepoint) and decoder, fuzz target | FR-1.2, NFR-1.4 | todo |
 | 7 | `ebpf`: privilege change (fentry, kprobe fallback) and outbound connection (tracepoint) probes and decoders, fuzz targets | FR-1.3, FR-1.4, NFR-1.4 | todo |
 | 8 | `rules`: versioned rule format (`version: 1`, `sequence` reserved), YAML loading and validation, `rules check`, fuzz target; `Alert::summary` becomes a newtype built only from rule static text, forbidden characters rejected at load (author decision 2026-12-10) | FR-1.7, FR-1.8, FR-1.24, NFR-1.8 | todo |
-| 9 | `rules`: evaluation engine with single-event matches and sliding-window thresholds, bounded state, `rules test` | FR-1.7, FR-1.8, NFR-1.5 | todo |
+| 9 | `rules`: evaluation engine with single-event matches and sliding-window thresholds, bounded state, `rules test`; cap `Alert::contributing_events` at construction (`MAX_CONTRIBUTING_EVENTS`; a dropped count changes the event schema: tier 3) | FR-1.7, FR-1.8, NFR-1.5 | todo |
 | 10 | `rules/`: bundled rules with ATT&CK mapping and test cases; CI job | FR-1.9 to FR-1.11, NFR-1.15 | todo |
 | 11 | `store`: activity log table in `activity.db`, writing, aggregation, retention, size cap, `ActivityEvicted` | FR-1.25 to FR-1.27, NFR-1.5, NFR-1.8 | todo |
 | 12 | `store`: block sealing, `ActivityBlockSealed` in the chain, `verify` over retained blocks | FR-1.28, FR-1.18 | todo |
 | 13 | Context copy from activity into alert events | FR-1.29 | todo |
 | 14 | `responder`: policy, allowlist with implicit entries, modes, limits, fake backend | FR-1.14 to FR-1.16 | todo |
 | 15 | `responder`: nftables backend with `input` and `output` chains and shared sets (ADR-0026), reconcile, teardown | FR-1.13, FR-1.19, NFR-1.1, NFR-1.2 | todo |
-| 16 | `otea` binary: pipeline wiring, terminal alerts, signals, `on_stop` | FR-1.12, FR-1.21, FR-1.23 | todo |
+| 16 | `otea` binary: pipeline wiring, terminal alerts, signals, `on_stop`; count `append` failures (`InvalidEvent`); a new system event type for them is tier 3 | FR-1.12, FR-1.21, FR-1.23 | todo |
 | 17 | CLI subcommands, including `teardown --purge` (purge deletes only what Otea created: known names or marker, owned by Otea, never a mount point) | FR-1.20 | todo |
 | 18 | Laptop acceptance run, measurements, phase close | AC-1.1 to AC-1.37 | todo |
 
@@ -63,6 +63,7 @@ pull request. Status: `todo`, `in progress`, `done`.
 | AC-1.9 | Partial | `otea-core` envelope escapes forbidden chars and demotes unsafe trusted paths (`tests/sanitize.rs`); end-to-end check needs the decoder |
 | AC-1.15 | Partial | Config validation names the full dotted key for unknown and invalid values (`config/tests.rs`); `check-config` command pending |
 | AC-1.18 | Partial | `enforce` without an operator allowlist entry is rejected (`config/tests.rs`); daemon start check pending |
+| AC-1.13 | Met | Edited, deleted and index-tampered rows and broken metadata are reported (`otea-store/tests/events.rs`); CLI output and exit codes (`bins/otea/tests/verify.rs`) |
 | Other AC-1.x | Not verified | - |
 
 Split this row into one row per criterion when verification starts.
@@ -139,6 +140,20 @@ Template (copy, fill, place at the top of the log):
 - Deviations: <differences from the docs and where they were recorded, or "none">
 - Next: <the single next step>
 ```
+
+### 2026-12-16 - EventStore, SQLite event store, hash chain, `otea verify`
+- Branch / PR: feat/event-store / PR to dev
+- Covers: FR-1.17, FR-1.18 (partial), FR-1.20 (verify), AC-1.13, NFR-1.8
+- Done: `EventStore` trait and canonical encoding in `otea-core`; SQLite
+  store with BLAKE3 hash chain, hostile-db-safe verifier, 0600 files and
+  refusal of unsafe `data_dir`; minimal `otea-platform`; `otea verify`.
+- Evidence: fmt ok, clippy -D warnings ok, cargo test --workspace 95
+  passed, cargo deny ok, cargo audit clean
+- Reviews: tech-lead pass (3 rounds), security-auditor pass (3 rounds)
+- Decisions: author 1-8 (tier 3), tier 2 in the PR; follow-ups on tasks 9
+  and 16 of the board
+- Deviations: Phase 1 `otea verify` runs as root (T-DAEMON-12, FR-1.18)
+- Next: task 3b
 
 ### 2026-12-10 - `core` types, provenance envelope, config validation
 - Branch / PR: feat/core-types / PR to dev

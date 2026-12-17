@@ -156,6 +156,7 @@ Licenses (ADR-0015): everything under `crates/`, `otead`, `otea`, `rules/`,
   `otead` (ADR-0029).
 - `otea-ebpf-programs` is built separately for the kernel target and shares
   only plain record definitions with `otea-ebpf-monitor`.
+- `otea-store` depends on `core` and, if needed, `platform`.
 - Only binaries wire crates together and choose a store implementation.
 - `api-types` and `protocol` depend only on `core`. `api-types` is for
   Unix socket, AI adapter and HTTP clients and carries the request and

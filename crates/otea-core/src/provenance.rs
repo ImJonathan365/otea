@@ -1,6 +1,7 @@
 //! Field provenance: the untrusted envelope (ADR-0021) and trusted values an
 //! attacker can influence (ADR-0031).
 
+use std::borrow::Cow;
 use std::fmt;
 use std::fmt::Write as _;
 
@@ -9,6 +10,9 @@ pub const UNTRUSTED_FIELD_LIMIT: usize = 4096;
 
 /// Maximum number of fields in one envelope.
 pub const ENVELOPE_FIELD_LIMIT: usize = 16;
+
+/// Maximum length in bytes of an envelope key.
+pub const ENVELOPE_KEY_LIMIT: usize = 32;
 
 /// Maximum length in bytes of a trusted path, as the kernel's `PATH_MAX`.
 pub const TRUSTED_PATH_LIMIT: usize = 4096;
@@ -122,6 +126,24 @@ impl UntrustedText {
     pub fn original_len(&self) -> usize {
         self.original_len
     }
+
+    /// Rebuilds a value read back from storage; `None` if `text` is over the
+    /// limit, holds forbidden characters, or is shorter than an untruncated
+    /// input. Escape sequences are not re-parsed.
+    pub(crate) fn from_stored(text: String, truncated: bool, original_len: usize) -> Option<Self> {
+        // Escaping never shrinks its input, so untruncated text is at least as long.
+        if text.len() > UNTRUSTED_FIELD_LIMIT
+            || text.chars().any(is_forbidden)
+            || (!truncated && text.len() < original_len)
+        {
+            return None;
+        }
+        Some(Self {
+            text,
+            truncated,
+            original_len,
+        })
+    }
 }
 
 impl fmt::Display for UntrustedText {
@@ -148,18 +170,36 @@ fn push_bounded(out: &mut String, piece: &str, limit: usize) -> bool {
     true
 }
 
-/// Error returned when an envelope already holds [`ENVELOPE_FIELD_LIMIT`] fields.
+/// Error returned when a field cannot be added to an envelope.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[error("untrusted envelope is full, field `{key}` dropped")]
-pub struct EnvelopeFull {
-    /// Key of the field that did not fit.
-    pub key: &'static str,
+pub enum EnvelopeError {
+    /// The envelope already holds [`ENVELOPE_FIELD_LIMIT`] fields.
+    #[error("untrusted envelope is full, field `{key}` dropped")]
+    Full {
+        /// Key of the field that did not fit.
+        key: &'static str,
+    },
+    /// The key is not 1 to [`ENVELOPE_KEY_LIMIT`] bytes of `[a-z0-9_.]`.
+    #[error("invalid untrusted envelope key `{key}`")]
+    InvalidKey {
+        /// The rejected key.
+        key: &'static str,
+    },
+}
+
+/// True if `key` is 1 to [`ENVELOPE_KEY_LIMIT`] bytes of `[a-z0-9_.]`.
+pub fn is_valid_key(key: &str) -> bool {
+    !key.is_empty()
+        && key.len() <= ENVELOPE_KEY_LIMIT
+        && key
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'_' | b'.'))
 }
 
 /// Envelope of attacker-controlled text attached to an event (ADR-0021).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Untrusted {
-    fields: Vec<(&'static str, UntrustedText)>,
+    fields: Vec<(Cow<'static, str>, UntrustedText)>,
 }
 
 impl Untrusted {
@@ -169,27 +209,43 @@ impl Untrusted {
     }
 
     /// Sanitizes `raw` and stores it under `key`, replacing an earlier value.
-    pub fn insert(&mut self, key: &'static str, raw: &[u8]) -> Result<(), EnvelopeFull> {
-        let slot = self.fields.iter().position(|(k, _)| *k == key);
+    pub fn insert(&mut self, key: &'static str, raw: &[u8]) -> Result<(), EnvelopeError> {
+        if !is_valid_key(key) {
+            return Err(EnvelopeError::InvalidKey { key });
+        }
+        let slot = self.fields.iter().position(|(k, _)| k == key);
         if slot.is_none() && self.fields.len() >= ENVELOPE_FIELD_LIMIT {
-            return Err(EnvelopeFull { key });
+            return Err(EnvelopeError::Full { key });
         }
         let value = UntrustedText::sanitize(raw);
         match slot.and_then(|i| self.fields.get_mut(i)) {
             Some(entry) => entry.1 = value,
-            None => self.fields.push((key, value)),
+            None => self.fields.push((Cow::Borrowed(key), value)),
         }
         Ok(())
     }
 
+    /// Appends a field read back from storage; `false` if the key is invalid,
+    /// already present, or the envelope is full.
+    pub(crate) fn push_stored(&mut self, key: String, value: UntrustedText) -> bool {
+        if !is_valid_key(&key)
+            || self.fields.len() >= ENVELOPE_FIELD_LIMIT
+            || self.fields.iter().any(|(k, _)| *k == key)
+        {
+            return false;
+        }
+        self.fields.push((Cow::Owned(key), value));
+        true
+    }
+
     /// Returns the field stored under `key`.
     pub fn get(&self, key: &str) -> Option<&UntrustedText> {
-        self.fields.iter().find(|(k, _)| *k == key).map(|(_, v)| v)
+        self.fields.iter().find(|(k, _)| k == key).map(|(_, v)| v)
     }
 
     /// Iterates over the fields in insertion order.
-    pub fn iter(&self) -> impl Iterator<Item = (&'static str, &UntrustedText)> {
-        self.fields.iter().map(|(k, v)| (*k, v))
+    pub fn iter(&self) -> impl Iterator<Item = (&str, &UntrustedText)> {
+        self.fields.iter().map(|(k, v)| (k.as_ref(), v))
     }
 
     /// Number of fields.
@@ -252,7 +308,7 @@ impl TrustedPath {
         &self,
         key: &'static str,
         envelope: &mut Untrusted,
-    ) -> Result<OutputField<'_>, EnvelopeFull> {
+    ) -> Result<OutputField<'_>, EnvelopeError> {
         match std::str::from_utf8(&self.0) {
             Ok(s) if !s.chars().any(is_forbidden) => Ok(OutputField {
                 value: Some(s),
@@ -369,9 +425,42 @@ mod tests {
         }
         assert_eq!(
             env.insert("extra", b"v"),
-            Err(EnvelopeFull { key: "extra" })
+            Err(EnvelopeError::Full { key: "extra" })
         );
         assert!(env.insert("k3", b"w").is_ok());
+    }
+
+    #[test]
+    fn envelope_rejects_invalid_keys() {
+        let mut env = Untrusted::new();
+        for bad in [
+            "",
+            "Command",
+            "a b",
+            "a-b",
+            "\u{1b}",
+            "abcdefghijklmnopqrstuvwxyz0123456",
+        ] {
+            assert!(env.insert(bad, b"v").is_err(), "{bad}");
+        }
+        assert!(env.is_empty());
+    }
+
+    #[test]
+    fn stored_values_are_revalidated() {
+        assert!(UntrustedText::from_stored("ok \\u{001B}".into(), false, 3).is_some());
+        assert!(UntrustedText::from_stored("\u{1b}[31m".into(), false, 1).is_none());
+        assert!(UntrustedText::from_stored("a\u{202E}".into(), false, 1).is_none());
+        let long = "a".repeat(UNTRUSTED_FIELD_LIMIT + 1);
+        assert!(UntrustedText::from_stored(long, true, 9000).is_none());
+        assert!(UntrustedText::from_stored("ab".into(), false, 3).is_none());
+        assert!(UntrustedText::from_stored("ab".into(), true, 3).is_some());
+
+        let mut env = Untrusted::new();
+        let v = UntrustedText::sanitize(b"v");
+        assert!(env.push_stored("cmd".into(), v.clone()));
+        assert!(!env.push_stored("cmd".into(), v.clone()));
+        assert!(!env.push_stored("Bad".into(), v));
     }
 
     #[test]

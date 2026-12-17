@@ -1,0 +1,30 @@
+[package]
+name = "otea-store"
+description = "Otea storage: SQLite event store with hash chain, activity log"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+getrandom.workspace = true
+otea-core = { path = "../otea-core" }
+otea-platform = { path = "../otea-platform" }
+sqlx.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["fs", "sync"] }
+tracing.workspace = true
+
+[features]
+# Exposes `test_support` for integration tests of other crates.
+test-support = []
+
+[dev-dependencies]
+time.workspace = true
+tokio = { workspace = true, features = ["macros", "rt"] }
+uuid.workspace = true
+
+[lints]
+workspace = true
