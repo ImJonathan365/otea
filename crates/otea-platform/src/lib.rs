@@ -10,3 +10,11 @@ pub use debian::Debian;
 pub fn effective_uid() -> u32 {
     rustix::process::geteuid().as_raw()
 }
+
+/// Open flags that refuse a final symlink and never block on a FIFO, for
+/// `OpenOptions::custom_flags` on files an attacker may swap.
+pub fn no_follow_open_flags() -> i32 {
+    let flags = rustix::fs::OFlags::NOFOLLOW | rustix::fs::OFlags::NONBLOCK;
+    // Both bits are small positive constants on Linux, so the cast never wraps.
+    flags.bits() as i32
+}

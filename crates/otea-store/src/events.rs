@@ -214,9 +214,13 @@ async fn tighten_mode(path: &Path) -> Result<(), StoreError> {
     if before.permissions().mode() & 0o777 & !PRIVATE_MODE == 0 {
         return Ok(());
     }
-    let file = tokio::fs::File::open(path).await?;
+    let file = tokio::fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(otea_platform::no_follow_open_flags())
+        .open(path)
+        .await?;
     let opened = file.metadata().await?;
-    // open follows links: a different inode means the path changed since lstat.
+    // A rename can still swap the file: a different inode means the path changed since lstat.
     if opened.dev() != before.dev() || opened.ino() != before.ino() {
         return Err(StoreError::Io(std::io::Error::other(format!(
             "{} changed while its mode was checked",

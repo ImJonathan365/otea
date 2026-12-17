@@ -11,7 +11,7 @@ end of every task. Keep entries factual and short. Newest log entry first.
 | Phase status | In progress |
 | Last released tag | none |
 | Active branch | feat/event-store |
-| Next step | Implement task 3 (`core` + `store`: EventStore, SQLite, hash chain) |
+| Next step | Task 3b (`store`: retention, size cap, vacuum, checkpoints) after the task 3 PR merges |
 | Blockers | Pending decisions needed before their Phase 1 task (see below) |
 
 ## Phase status
@@ -36,7 +36,7 @@ pull request. Status: `todo`, `in progress`, `done`.
 |---|------|--------|--------|
 | 1 | Workspace skeleton, toolchain pin, CI, `deny.toml` with license policy, `SECURITY.md`, license files | NFR-1.10, NFR-1.16 | done |
 | 2 | `core`: Event aligned with OCSF, field provenance and untrusted envelope, Alert, Action, ActivityRecord, Severity, config types and validation | FR-1.1, FR-1.6, FR-1.30 | done |
-| 3 | `core` + `store`: EventStore trait, SQLite implementation, hash chain, `verify` (FR-1.18 partial: activity blocks in task 12) | FR-1.17, FR-1.18 | in progress |
+| 3 | `core` + `store`: EventStore trait, SQLite implementation, hash chain, `verify` (FR-1.18 partial: activity blocks in task 12) | FR-1.17, FR-1.18 | done |
 | 3b | `store`: retention, size cap, incremental vacuum, checkpoints | FR-1.22, NFR-1.13 | todo |
 | 4 | `platform`: trait, Debian implementation (service accounts), RHEL stub; extends the minimal crate from task 3 (Debian `PlatformDefaults` only) | NFR-1.11 | todo |
 | 5 | `ebpf`: build pipeline for `ebpf-programs`, loading, capability probing; attach the three probes of ADR-0028 and run the lockdown check with Secure Boot enabled and disabled, result recorded here | FR-1.5, NFR-1.3, NFR-1.14 | todo |
@@ -140,6 +140,20 @@ Template (copy, fill, place at the top of the log):
 - Deviations: <differences from the docs and where they were recorded, or "none">
 - Next: <the single next step>
 ```
+
+### 2026-12-16 - EventStore, SQLite event store, hash chain, `otea verify`
+- Branch / PR: feat/event-store / PR to dev
+- Covers: FR-1.17, FR-1.18 (partial), FR-1.20 (verify), AC-1.13, NFR-1.8
+- Done: `EventStore` trait and canonical encoding in `otea-core`; SQLite
+  store with BLAKE3 hash chain, hostile-db-safe verifier, 0600 files and
+  refusal of unsafe `data_dir`; minimal `otea-platform`; `otea verify`.
+- Evidence: fmt ok, clippy -D warnings ok, cargo test --workspace 95
+  passed, cargo deny ok, cargo audit clean
+- Reviews: tech-lead pass (3 rounds), security-auditor pass (3 rounds)
+- Decisions: author 1-8 (tier 3), tier 2 in the PR; follow-ups on tasks 9
+  and 16 of the board
+- Deviations: Phase 1 `otea verify` runs as root (T-DAEMON-12, FR-1.18)
+- Next: task 3b
 
 ### 2026-12-10 - `core` types, provenance envelope, config validation
 - Branch / PR: feat/core-types / PR to dev
